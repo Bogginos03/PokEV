@@ -1,0 +1,3140 @@
+{
+  "profiles": [
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "55\u002B, A9s\u002B, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "44\u002B, A7s\u002B, KTs\u002B, QJs, ATo\u002B, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K9s\u002B, QTs\u002B, JTs, A8o\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 98s, A2o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q5s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 87s, A2o\u002B, K6o\u002B, Q8o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KQs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KQs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A3s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s-A3s, K9s, Q9s, J9s, T8s, 97s, 76s, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A3s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s-A3s, K9s, Q9s, J9s, T8s, 97s, 76s, 50%:AJo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "CashGame",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "77\u002B, ATs\u002B, KQs, AQo\u002B, 50%:AJo, 50%:KJs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "55\u002B, A9s\u002B, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, A9s\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "44\u002B, A7s\u002B, KTs\u002B, QJs, ATo\u002B, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A5s\u002B, K9s\u002B, QTs\u002B, JTs, T9s, 98s, A9o\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K9s\u002B, QTs\u002B, JTs, A8o\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K7s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 98s, A2o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q5s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 87s, A2o\u002B, K6o\u002B, Q8o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KQs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 10,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "77\u002B, ATs\u002B, KQs, AQo\u002B, 50%:AJo, 50%:KJs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, A9s\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A5s\u002B, K9s\u002B, QTs\u002B, JTs, T9s, 98s, A9o\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K7s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-A9s, AJo, KQs, 50%:AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KQs, AJo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, ATs-AQs, KJs\u002B, QJs, AQo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A3s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s-A3s, K9s, Q9s, J9s, T8s, 97s, 76s, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 50,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Open Raise Standard",
+      "range": "66\u002B, ATs\u002B, KJs\u002B, QJs, JTs, AJo\u002B, KQo, 50%:55, 50%:T9s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "UTG",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A9s\u002B, A5s, KTs\u002B, QTs\u002B, J9s\u002B, T9s, 98s, ATo\u002B, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, 50%:A5s, 50%:KQs"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "HJ",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K9s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, A9o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s, A4s, 50%:KJs, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K9s-KTs, QTs\u002B, JTs, T9s, A9o-ATo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "CO",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A3s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A5s, K7s-K9s, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A8o-A9o, KTo, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, 54s, A8o\u002B, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "99\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s-A4s, 50%:JTs, 50%:65s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A7s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A7o-A9o, K9o-KTo, QTo\u002B, 25%:AA"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "QQ\u002B, AK"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call Open",
+      "range": "55-JJ, ATs-AQs, KJs\u002B, QJs, JTs, T9s, 98s, AQo, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "3-Bet",
+      "range": "QQ\u002B, AKs, AKo, 50%:JJ, 50%:AQs, 50%:A5s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "HJ",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call Open",
+      "range": "44-TT, A9s-AJs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, 87s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s, 50%:TT, 50%:KQs, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "CO",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K9s-KQs, Q9s-QJs, J9s\u002B, T8s\u002B, 98s, 87s, 76s, 65s, ATo-AJo, KJo\u002B, QJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KQs, AQo\u002B, A5s-A4s, KTs, QTs, 50%:87s, 50%:76s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "55-TT, A9s-AJs, KJs-KQs, QJs, JTs, T9s, AJo, KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "TT\u002B, AJs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:98s"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K6s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o-AJo, KTo\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "JJ\u002B, AQs\u002B, AKo, A5s-A3s, K9s, Q9s, J9s, T8s, 97s, 76s, 50%:AJo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, 98s, AQo, 50%:AJo, 50%:KQo"
+    },
+    {
+      "format": "Mtt",
+      "stackBb": 100,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A4s\u002B, K9s\u002B, QTs\u002B, JTs, A8o\u002B, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A7s, K6s-K9s, Q8s\u002B, J8s\u002B, T8s\u002B, 98s, 87s, A7o-A9o, KTo\u002B, QTo\u002B"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K4s\u002B, Q7s\u002B, J8s\u002B, T8s\u002B, 98s, A2o\u002B, K8o\u002B, Q9o\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "55\u002B, A7s\u002B, KTs\u002B, QJs, A9o\u002B, KJo\u002B"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-77, A2s-A9s, K4s-KTs, Q6s-QTs, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A2o-A9o, K8o-KJo, Q9o\u002B, J9o\u002B, T9o, 50%:AA, 50%:KK"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, A2o\u002B, K4o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K7s\u002B, Q9s\u002B, J9s\u002B, T9s, A7o\u002B, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Limp",
+      "range": "22-66, A2s-A5s, K8s-KTs, Q9s\u002B, J9s\u002B, T9s, 98s, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Push / All-in",
+      "range": "66-JJ, A9s-AQs, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 7,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "33\u002B, A2s\u002B, K7s\u002B, Q9s\u002B, J9s\u002B, T8s\u002B, 98s, 87s, A5o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-55, A2s-A7s, K6s-K9s, Q8s\u002B, J8s\u002B, T8s\u002B, 98s, 87s, A7o-A9o, KTo\u002B, QTo\u002B"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "22-88, A2s-ATs, KTs\u002B, QJs, A8o-AJo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "44\u002B, A2s\u002B, K8s\u002B, Q9s\u002B, J9s\u002B, T9s, 98s, A7o\u002B, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-77, A2s-A9s, K4s-KTs, Q6s-QTs, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A2o-A9o, K8o-KJo, Q9o\u002B, J9o\u002B, T9o, 50%:AA, 50%:KK"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "22-99, A2s-AJs, K9s\u002B, QTs\u002B, JTs, A7o-AQo, KJo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K7s\u002B, Q9s\u002B, J9s\u002B, T9s, A7o\u002B, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "77\u002B, A9s\u002B, KTs\u002B, QJs, AJo\u002B, KQo, 50%:A5s, 50%:A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Limp",
+      "range": "22-66, A2s-A5s, K8s-KTs, Q9s\u002B, J9s\u002B, T9s, 98s, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Push / All-in",
+      "range": "66-JJ, A9s-AQs, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-88, A2s-ATs, K6s-KJs, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A6o-ATo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "66\u002B, A8s\u002B, KTs\u002B, QJs, ATo\u002B, KQo, A5s, A4s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "55-JJ, A9s-AQs, KTs-KQs, QJs, JTs, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 14,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q4s\u002B, J6s\u002B, T6s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K5s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, A4o\u002B, K9o\u002B, Q9o\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:76s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Limp",
+      "range": "22-66, A2s-A5s, K8s-KTs, Q9s\u002B, J9s\u002B, T9s, 98s, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BTN",
+      "action": "Push / All-in",
+      "range": "66-JJ, A9s-AQs, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K6s\u002B, Q8s\u002B, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, A5o\u002B, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:76s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Limp",
+      "range": "22-66, A2s-A8s, K5s-K9s, Q7s-Q9s, J8s\u002B, T8s\u002B, 97s\u002B, 87s, 76s, 65s, A2o-A8o, K9o-KJo, QTo\u002B, JTo, 30%:AA"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "SB",
+      "action": "Push / All-in",
+      "range": "66-JJ, A9s-AQs, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Open Raise Standard",
+      "range": "22\u002B, A2s\u002B, K7s\u002B, Q9s\u002B, J9s\u002B, T9s, A7o\u002B, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AQo\u002B, KQo, A5s, A4s, 50%:76s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Limp",
+      "range": "22-66, A2s-A5s, K8s-KTs, Q9s\u002B, J9s\u002B, T9s, 98s, KTo\u002B, QJo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Opener",
+      "position": "BB",
+      "action": "Push / All-in",
+      "range": "66-JJ, A9s-AQs, KQs, AJo\u002B, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K5s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, A5o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s, 50%:K9s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "SB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K3s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 86s\u002B, 75s\u002B, 64s\u002B, 54s, A3o-AJo, K7o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K5s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, A5o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s, 50%:K9s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BB",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K3s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 86s\u002B, 75s\u002B, 64s\u002B, 54s, A3o-AJo, K7o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call Open",
+      "range": "22-99, A2s-AJs, K5s-KQs, Q8s-QJs, J8s\u002B, T8s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, A5o-AJo, K9o\u002B, QTo\u002B, JTo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "3-Bet",
+      "range": "88\u002B, ATs\u002B, KJs\u002B, QJs, AJo\u002B, KQo, A5s, A4s, 50%:K9s"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Call 3-Bet",
+      "range": "66-JJ, A9s-AQs, KTs-KQs, QTs\u002B, JTs, T9s, AJo-AQo, KQo"
+    },
+    {
+      "format": "Expresso",
+      "stackBb": 25,
+      "role": "Defender",
+      "position": "BTN",
+      "action": "Defend BB",
+      "range": "22-99, A2s-AJs, K3s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 86s\u002B, 75s\u002B, 64s\u002B, 54s, A3o-AJo, K7o\u002B, Q9o\u002B, J9o\u002B, T9o"
+    }
+  ]
+}

@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using PokEV.Desktop.Infrastructure;
 using PokEV.Desktop.ViewModels;
 
 namespace PokEV.Desktop.Controls;
@@ -10,6 +9,7 @@ public partial class InteractiveMatrixControl : UserControl
 {
     private bool _isDragging;
     private MatrixCellViewModel? _hoveredCell;
+    private Window? _hostWindow;
 
     public InteractiveMatrixControl()
     {
@@ -17,6 +17,38 @@ public partial class InteractiveMatrixControl : UserControl
     }
 
     private InteractiveMatrixViewModel? ViewModel => DataContext as InteractiveMatrixViewModel;
+
+    private void Control_Loaded(object sender, RoutedEventArgs e)
+    {
+        var win = Window.GetWindow(this);
+        if (win is not null && !ReferenceEquals(_hostWindow, win))
+        {
+            DetachWindowHooks();
+            _hostWindow = win;
+            _hostWindow.PreviewKeyDown += HostWindow_KeyStateChanged;
+            _hostWindow.PreviewKeyUp += HostWindow_KeyStateChanged;
+        }
+    }
+
+    private void Control_Unloaded(object sender, RoutedEventArgs e)
+    {
+        DetachWindowHooks();
+    }
+
+    private void DetachWindowHooks()
+    {
+        if (_hostWindow is not null)
+        {
+            _hostWindow.PreviewKeyDown -= HostWindow_KeyStateChanged;
+            _hostWindow.PreviewKeyUp -= HostWindow_KeyStateChanged;
+            _hostWindow = null;
+        }
+    }
+
+    private void HostWindow_KeyStateChanged(object sender, KeyEventArgs e)
+    {
+        RefreshCtrlHoverState();
+    }
 
     private void Control_KeyStateChanged(object sender, KeyEventArgs e)
     {
@@ -26,8 +58,39 @@ public partial class InteractiveMatrixControl : UserControl
     private void MatrixGrid_MouseLeave(object sender, MouseEventArgs e)
     {
         _hoveredCell = null;
-        MatrixGrid.Cursor = Cursors.Hand;
+        CtrlCursorLayer.Visibility = Visibility.Collapsed;
+        MatrixGrid.Cursor = ViewModel?.IsReadOnlyOverlay == true ? Cursors.Arrow : Cursors.Hand;
         ViewModel?.UpdateCtrlPreview(null, isCtrlDown: false);
+        ViewModel?.ResetWheelUndoGrouping();
+    }
+
+    private void MatrixGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (CtrlCursorLayer.Visibility == Visibility.Visible)
+        {
+            PositionCtrlCursor(e.GetPosition(MatrixGrid));
+        }
+    }
+
+    private void MatrixGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var vm = ViewModel;
+        if (vm is null || vm.IsReadOnlyOverlay || _hoveredCell is null)
+        {
+            return;
+        }
+
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            return;
+        }
+
+        int steps = Math.Sign(e.Delta);
+        if (steps != 0)
+        {
+            vm.AdjustCellWeightByStep(_hoveredCell, steps);
+            e.Handled = true;
+        }
     }
 
     private void Cell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -37,7 +100,7 @@ public partial class InteractiveMatrixControl : UserControl
 
         if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
         {
-            if (e.ClickCount == 2 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            if (e.ClickCount == 2 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
             {
                 _isDragging = false;
                 vm.SelectPlusFromCell(cell);
@@ -91,7 +154,7 @@ public partial class InteractiveMatrixControl : UserControl
         }
     }
 
-    private void Control_MouseUp(object sender, MouseButtonEventArgs e)
+    private void Control_MouseUp(object sender, MouseEventArgs e)
     {
         if (_isDragging)
         {
@@ -116,9 +179,32 @@ public partial class InteractiveMatrixControl : UserControl
         if (vm is null) return;
 
         bool isCtrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        MatrixGrid.Cursor = (isCtrl && _hoveredCell is not null && !vm.IsReadOnlyOverlay)
-            ? CustomCursors.NorthWestArrow
-            : (vm.IsReadOnlyOverlay ? Cursors.Arrow : Cursors.Hand);
+        bool showCtrlOverlay = isCtrl && _hoveredCell is not null && !vm.IsReadOnlyOverlay;
+
+        if (showCtrlOverlay && _hoveredCell is not null)
+        {
+            CtrlArrowRotate.Angle = _hoveredCell.Row == _hoveredCell.Col
+                ? -45.0   // Paires : diagonale (↖)
+                : (_hoveredCell.Row < _hoveredCell.Col
+                    ? -90.0   // Suited : horizontale gauche (←)
+                    : 0.0);   // Offsuit : verticale haut (↑)
+
+            PositionCtrlCursor(Mouse.GetPosition(MatrixGrid));
+            CtrlCursorLayer.Visibility = Visibility.Visible;
+            MatrixGrid.Cursor = Cursors.None;
+        }
+        else
+        {
+            CtrlCursorLayer.Visibility = Visibility.Collapsed;
+            MatrixGrid.Cursor = vm.IsReadOnlyOverlay ? Cursors.Arrow : Cursors.Hand;
+        }
+
         vm.UpdateCtrlPreview(_hoveredCell, isCtrl);
+    }
+
+    private void PositionCtrlCursor(Point pos)
+    {
+        Canvas.SetLeft(CtrlCursorVisual, pos.X - 14.0);
+        Canvas.SetTop(CtrlCursorVisual, pos.Y - 14.0);
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Combos;
+using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
@@ -11,10 +12,10 @@ namespace PokEV.Desktop.ViewModels;
 public sealed class MiniMatrixViewModel : ObservableObject
 {
     private string _title = "Aperçu 13×13";
-    private string _summaryText = "0 combos (0.0%)";
-    private string _pairsStat = "0 (0.0%)";
-    private string _suitedStat = "0 (0.0%)";
-    private string _offsuitStat = "0 (0.0%)";
+    private string _summaryText = "0 combos (0.000 %)";
+    private string _pairsStat = "0 (0.000 %)";
+    private string _suitedStat = "0 (0.000 %)";
+    private string _offsuitStat = "0 (0.000 %)";
 
     public MiniMatrixViewModel()
     {
@@ -63,8 +64,8 @@ public sealed class MiniMatrixViewModel : ObservableObject
     public void Update(HandRange range, string title)
     {
         Title = title;
-        double pct = range.TotalWeight / Combo.TotalCombos * 100.0;
-        SummaryText = $"{range.Count} combos · {pct:0.1}%";
+        double pct = PercentageFormatter.ClampPercent(range.TotalWeight / Combo.TotalCombos * 100.0);
+        SummaryText = $"{range.Count} combos · {PercentageFormatter.Format(pct)}";
 
         int pCount = 0, sCount = 0, oCount = 0;
         double pW = 0, sW = 0, oW = 0;
@@ -87,9 +88,9 @@ public sealed class MiniMatrixViewModel : ObservableObject
             }
         }
 
-        PairsStat = $"{pCount} ({pW / Combo.TotalCombos * 100.0:0.1}%)";
-        SuitedStat = $"{sCount} ({sW / Combo.TotalCombos * 100.0:0.1}%)";
-        OffsuitStat = $"{oCount} ({oW / Combo.TotalCombos * 100.0:0.1}%)";
+        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
+        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
+        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
 
         var matrix = HandMatrix.FromRange(range);
         for (int r = 0; r < HandMatrix.Size; r++)

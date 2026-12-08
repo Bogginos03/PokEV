@@ -1,6 +1,8 @@
 <UserControl x:Class="PokEV.Desktop.Controls.InteractiveMatrixControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Control_Loaded"
+             Unloaded="Control_Unloaded"
              MouseUp="Control_MouseUp"
              PreviewKeyDown="Control_KeyStateChanged"
              PreviewKeyUp="Control_KeyStateChanged">
@@ -9,15 +11,20 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Title, Summary Badge, Undo/Redo -->
+        <!-- Row 0: Title, Quick Actions (Tout/Vider), Undo/Redo, Summary Badge -->
         <DockPanel Grid.Row="0" Margin="0,0,0,8">
-            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding UndoCommand}" Content="↶" Padding="7,3" Margin="4,0,3,0"
+                <Button Style="{StaticResource SecondaryButton}" Content="Tout" Command="{Binding SelectAllCommand}"
+                        IsEnabled="{Binding CanEdit}" Padding="7,3" FontSize="11" Margin="4,0,3,0"
+                        ToolTip="Sélectionner toutes les 1326 combinaisons (100 %)" />
+                <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}"
+                        IsEnabled="{Binding CanEdit}" Padding="7,3" FontSize="11" Margin="0,0,4,0"
+                        ToolTip="Vider la matrice" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding UndoCommand}" Content="↶" Padding="7,3" Margin="0,0,3,0"
                         ToolTip="Annuler la dernière modification (Ctrl+Z)" FontWeight="Bold" />
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RedoCommand}" Content="↷" Padding="7,3" Margin="0,0,6,0"
                         ToolTip="Rétablir la modification (Ctrl+Y)" FontWeight="Bold" />
@@ -25,6 +32,7 @@
                     <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#047857" />
                 </Border>
             </StackPanel>
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
         <!-- Row 1: Preflop Strength Slider (0% -> 100%) -->
@@ -48,24 +56,12 @@
                         VerticalAlignment="Center"
                         PreviewMouseLeftButtonDown="Slider_PreviewMouseDown"
                         PreviewMouseLeftButtonUp="Slider_PreviewMouseUp" />
-                <TextBlock Grid.Column="2" Text="{Binding SliderSummaryText}" FontSize="11.5" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="105" TextAlignment="Right" />
+                <TextBlock Grid.Column="2" Text="{Binding SliderSummaryText}" FontSize="11.5" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="115" TextAlignment="Right" />
             </Grid>
         </Border>
 
-        <!-- Row 2: Weight Brush & Quick Actions -->
-        <WrapPanel Grid.Row="2" Margin="0,0,0,8" IsEnabled="{Binding CanEdit}">
-            <TextBlock Text="Poids :" Foreground="#64748B" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,3" />
-            <Button Style="{StaticResource SecondaryButton}" Content="100%" Command="{Binding SetBrushWeightCommand}" CommandParameter="100" Padding="7,3" FontSize="11" Margin="0,0,3,3" />
-            <Button Style="{StaticResource SecondaryButton}" Content="75%" Command="{Binding SetBrushWeightCommand}" CommandParameter="75" Padding="7,3" FontSize="11" Margin="0,0,3,3" />
-            <Button Style="{StaticResource SecondaryButton}" Content="50%" Command="{Binding SetBrushWeightCommand}" CommandParameter="50" Padding="7,3" FontSize="11" Margin="0,0,3,3" />
-            <Button Style="{StaticResource SecondaryButton}" Content="25%" Command="{Binding SetBrushWeightCommand}" CommandParameter="25" Padding="7,3" FontSize="11" Margin="0,0,6,3" />
-            <TextBlock Text="{Binding BrushWeightPercent, StringFormat=({0:0}%)}" FontSize="11" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Center" Margin="0,0,8,3" />
-            <Button Style="{StaticResource SecondaryButton}" Content="Tout" Command="{Binding SelectAllCommand}" Padding="7,3" FontSize="11" Margin="0,0,3,3" />
-            <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}" Padding="7,3" FontSize="11" Margin="0,0,0,3" />
-        </WrapPanel>
-
-        <!-- Row 3: Paires / Suited / Offsuit Separation Counters -->
-        <Grid Grid.Row="3" Margin="0,0,0,8">
+        <!-- Row 2: Paires / Suited / Offsuit Separation Counters -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="6" />
@@ -84,41 +80,89 @@
             </Border>
         </Grid>
 
-        <!-- Row 4: 13x13 Interactive Grid -->
-        <ItemsControl x:Name="MatrixGrid" Grid.Row="4" ItemsSource="{Binding Cells}" MinHeight="270" MouseLeave="MatrixGrid_MouseLeave">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <UniformGrid Rows="13" Columns="13" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Background="{Binding CellBackground}"
-                            BorderBrush="{Binding CellBorder}"
-                            BorderThickness="{Binding CellBorderThickness}"
-                            CornerRadius="3"
-                            Margin="0.8"
-                            ToolTip="{Binding TooltipText}"
-                            MouseLeftButtonDown="Cell_MouseLeftButtonDown"
-                            MouseRightButtonDown="Cell_MouseRightButtonDown"
-                            MouseEnter="Cell_MouseEnter">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding Label}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding SubLabel}" FontSize="7.5" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <Trigger Property="Text" Value="">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <!-- Row 3: 13x13 Interactive Grid + Floating SVG Directional Ctrl Indicator -->
+        <Grid Grid.Row="3" ClipToBounds="True">
+            <ItemsControl x:Name="MatrixGrid"
+                          ItemsSource="{Binding Cells}"
+                          MinHeight="270"
+                          MouseLeave="MatrixGrid_MouseLeave"
+                          PreviewMouseMove="MatrixGrid_PreviewMouseMove"
+                          PreviewMouseWheel="MatrixGrid_PreviewMouseWheel">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="13" Columns="13" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{Binding CellBackground}"
+                                BorderBrush="{Binding CellBorder}"
+                                BorderThickness="{Binding CellBorderThickness}"
+                                CornerRadius="3"
+                                Margin="0.8"
+                                ClipToBounds="True"
+                                ToolTip="{Binding TooltipText}"
+                                MouseLeftButtonDown="Cell_MouseLeftButtonDown"
+                                MouseRightButtonDown="Cell_MouseRightButtonDown"
+                                MouseEnter="Cell_MouseEnter">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Label}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding SubLabel}" FontSize="7.5" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <Trigger Property="Text" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <!-- Proportional frequency / combo fill indicator bar -->
+                                <Border VerticalAlignment="Bottom"
+                                        HorizontalAlignment="Stretch"
+                                        Height="2.5"
+                                        Background="{Binding FillAccentBrush}"
+                                        RenderTransformOrigin="0,0.5"
+                                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding FillFraction}" />
+                                    </Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Modern crisp vector SVG arrow overlay with subtle halo when Ctrl is held -->
+            <Canvas x:Name="CtrlCursorLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                <Grid x:Name="CtrlCursorVisual" Width="28" Height="28" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <RotateTransform x:Name="CtrlArrowRotate" Angle="0" />
+                    </Grid.RenderTransform>
+                    <Path Data="M 14,3 L 6,11.5 L 11,11.5 L 11,24 L 17,24 L 17,11.5 L 22,11.5 Z"
+                          Fill="#2563EB"
+                          Stroke="#FFFFFF"
+                          StrokeThickness="2"
+                          StrokeLineJoin="Round">
+                        <Path.Effect>
+                            <DropShadowEffect Color="#1D4ED8" BlurRadius="8" ShadowDepth="0" Opacity="0.55" />
+                        </Path.Effect>
+                    </Path>
+                </Grid>
+            </Canvas>
+        </Grid>
+
+        <!-- Row 4: Discrete Shift + Wheel hint under the matrix -->
+        <TextBlock Grid.Row="4"
+                   Text="Astuce : Maintenez Shift + Molette sur une case pour ajuster le nombre de combos (avant : +, arrière : −)"
+                   Foreground="#64748B"
+                   FontSize="10.5"
+                   TextWrapping="Wrap"
+                   Margin="0,7,0,0" />
     </Grid>
 </UserControl>

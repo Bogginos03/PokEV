@@ -56,6 +56,11 @@ public static class PreflopStatsAnalyzer
 
         // 1. Flop Hit Frequencies (exact over all C(50-|dead|, 3) flops when <= 5 combos, MC otherwise)
         int remainingDeckCount = Card.DeckSize - deadMask.Count - 2;
+        if (remainingDeckCount < 7)
+        {
+            throw new ArgumentException("Not enough remaining cards in the deck for preflop/river analysis.", nameof(deadCards));
+        }
+
         long flopsPerCombo = Binomial(remainingDeckCount, 3);
         bool useExactFlop = filtered.Count * flopsPerCombo <= 100_000;
 
@@ -157,7 +162,7 @@ public static class PreflopStatsAnalyzer
             }
         }
 
-        double Pct(double v) => totalW > 0 ? (v / totalW) * 100.0 : 0.0;
+        double Pct(double v) => totalW > 0 ? PercentageFormatter.ClampPercent((v / totalW) * 100.0) : 0.0;
         return new FlopMetrics(
             Pct(globalHitW), Pct(topPairPlusW), Pct(anyPairPlusW),
             Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW));
@@ -194,7 +199,7 @@ public static class PreflopStatsAnalyzer
                 ref twoPairPlusW, ref fdW, ref sdW, ref airW);
         }
 
-        double Pct(double v) => totalW > 0 ? (v / totalW) * 100.0 : 0.0;
+        double Pct(double v) => totalW > 0 ? PercentageFormatter.ClampPercent((v / totalW) * 100.0) : 0.0;
         return new FlopMetrics(
             Pct(globalHitW), Pct(topPairPlusW), Pct(anyPairPlusW),
             Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW));
@@ -388,7 +393,7 @@ public static class PreflopStatsAnalyzer
             }
         });
 
-        double Pct(long v) => (double)v / samples * 100.0;
+        double Pct(long v) => samples > 0 ? PercentageFormatter.ClampPercent((double)v / samples * 100.0) : 0.0;
         return new RiverMetrics(
             Pct(onePairPlus),
             Pct(topPairPlus),
@@ -396,7 +401,7 @@ public static class PreflopStatsAnalyzer
             Pct(straightPlus),
             Pct(flushPlus),
             Pct(fullPlus),
-            equityAcc / samples * 100.0);
+            samples > 0 ? PercentageFormatter.ClampPercent(equityAcc / samples * 100.0) : 0.0);
     }
 
     private static int PickCardExcluding(ReadOnlySpan<int> deck, int len, ref ulong forbidden, ref Xoshiro rng)

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Media;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Combos;
+using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
@@ -66,6 +67,11 @@ public sealed class MatrixCellViewModel : ObservableObject
     }
 
     public bool IsSelected => ActiveCombos > 0;
+    public double FillFraction => IsSelected ? Math.Clamp(AverageWeight, 0.0, 1.0) : 0.0;
+
+    public Brush FillAccentBrush => IsPair
+        ? PairSelectedBorder
+        : (IsSuited ? SuitedSelectedBorder : OffsuitSelectedBorder);
 
     public bool IsPreviewHighlighted
     {
@@ -92,7 +98,7 @@ public sealed class MatrixCellViewModel : ObservableObject
                 return IsPair ? PairUnselectedBrush : (IsSuited ? SuitedUnselectedBrush : OffsuitUnselectedBrush);
             }
 
-            double t = Math.Clamp(AverageWeight, 0.20, 1.0);
+            double t = Math.Clamp(AverageWeight, 0.08, 1.0);
             Color baseTint = IsPair
                 ? Color.FromRgb(0xFE, 0xF3, 0xC7)
                 : IsSuited
@@ -153,8 +159,8 @@ public sealed class MatrixCellViewModel : ObservableObject
         {
             string kind = IsPair ? "Paire" : (IsSuited ? "Suited" : "Offsuit");
             return IsSelected
-                ? $"{Label} ({kind}) : {ActiveCombos}/{MaxCombos} combos · poids {AverageWeight * 100:0.#}%\nCtrl+Clic ou Double-clic : sélectionner {Label}+"
-                : $"{Label} ({kind}) : 0/{MaxCombos} combos\nCtrl+Clic ou Double-clic : sélectionner {Label}+";
+                ? $"{Label} ({kind}) : {ActiveCombos}/{MaxCombos} combos · fréquence {PercentageFormatter.Format(AverageWeight * 100.0)}\nShift+Molette : ajuster combos · Ctrl+Clic / Double-clic : {Label}+"
+                : $"{Label} ({kind}) : 0/{MaxCombos} combos\nShift+Molette : ajuster combos · Ctrl+Clic / Double-clic : {Label}+";
         }
     }
 
@@ -164,6 +170,7 @@ public sealed class MatrixCellViewModel : ObservableObject
         ActiveCombos = cell.ActiveCombos;
         AverageWeight = cell.AverageWeight;
         OnPropertyChanged(nameof(IsSelected));
+        OnPropertyChanged(nameof(FillFraction));
         OnPropertyChanged(nameof(CellBackground));
         OnPropertyChanged(nameof(CellBorder));
         OnPropertyChanged(nameof(CellTextBrush));
@@ -201,7 +208,7 @@ public sealed class RangeEditorViewModel : ObservableObject
 
         SavedRanges = new ObservableCollection<SavedRangeItemViewModel>();
         Presets = PresetRanges.All
-            .Select(p => new PresetItemViewModel(p, $"{p.Percentage:0.0}%"))
+            .Select(p => new PresetItemViewModel(p, PercentageFormatter.Format(p.Percentage)))
             .ToList();
 
         ApplyPresetCommand = new RelayCommand<PresetItemViewModel>(p =>

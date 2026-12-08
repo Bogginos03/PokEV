@@ -241,4 +241,81 @@ public class AdvancedFeaturesTests
         Assert.Equal(0.5, result.Players[0].Equity, precision: 12);
         Assert.Equal(0.5, result.Players[1].Equity, precision: 12);
     }
+
+    [Fact]
+    public void PercentageFormatter_Formats4SignificantDigits_AndClampsTo0And100()
+    {
+        Assert.Equal("81.92 %", PercentageFormatter.Format(81.923));
+        Assert.Equal("12.45 %", PercentageFormatter.Format(12.45));
+        Assert.Equal("4.321 %", PercentageFormatter.Format(4.3214));
+        Assert.Equal("0.4521 %", PercentageFormatter.Format(0.45213));
+        Assert.Equal("100.0 %", PercentageFormatter.Format(100.0));
+        Assert.Equal("100.0 %", PercentageFormatter.Format(103.5));
+        Assert.Equal("0.000 %", PercentageFormatter.Format(-2.5));
+        Assert.Equal("0.000 %", PercentageFormatter.Format(double.NaN));
+    }
+
+    [Fact]
+    public void BoardTextureAnalyzer_AllPresets_SumTo100AndRemainBounded()
+    {
+        var range = RangeParser.Parse("TT+, AJs+, KQo, 50%:A5s");
+
+        foreach (var preset in PresetBoards.All)
+        {
+            var sample = Card.ParseCards(preset.BoardText);
+            Assert.True(PresetBoards.MatchesFlop(preset.Id, sample[0], sample[1], sample[2]),
+                $"Sample board '{preset.BoardText}' should match texture '{preset.Id}'.");
+
+            var result = BoardTextureAnalyzer.Analyze(range, preset);
+            Assert.True(result.ValidFlopsEvaluated > 0);
+            Assert.Equal(100.0, result.MadeHands.Sum(m => m.Percentage), precision: 6);
+
+            double dnaSum = result.RangeDna.StrongHandsPct
+                          + result.RangeDna.MediumHandsPct
+                          + result.RangeDna.PureDrawsPct
+                          + result.RangeDna.AirPct;
+            Assert.Equal(100.0, dnaSum, precision: 6);
+
+            foreach (var m in result.MadeHands)
+            {
+                Assert.InRange(m.Percentage, 0.0, 100.0);
+            }
+
+            foreach (var d in result.Draws)
+            {
+                Assert.InRange(d.Percentage, 0.0, 100.0);
+            }
+        }
+    }
+
+    [Fact]
+    public void BoardGenerator_PerStreetAndPresetDraws_WorkCleanly()
+    {
+        var rng = new Random(123);
+        var dead = Card.ParseCards("As Ks");
+
+        var flop = BoardGenerator.DrawRandomFlop(dead, rng);
+        Assert.Equal(3, flop.Length);
+        Assert.False(CardMask.FromCards(flop).Overlaps(CardMask.FromCards(dead)));
+
+        var turn = BoardGenerator.DrawRandomTurn(flop, dead, rng);
+        Assert.Equal(4, turn.Length);
+        Assert.Equal(flop, turn[..3]);
+
+        var river = BoardGenerator.DrawRandomRiver(turn, dead, rng);
+        Assert.Equal(5, river.Length);
+        Assert.Equal(turn, river[..4]);
+
+        var full = BoardGenerator.DrawFullBoard([], dead, rng);
+        Assert.Equal(5, full.Length);
+        Assert.False(CardMask.FromCards(full).Overlaps(CardMask.FromCards(dead)));
+
+        foreach (var preset in PresetBoards.All)
+        {
+            var drawn = BoardGenerator.DrawRandomFlopForPreset(preset.Id, dead, rng);
+            Assert.Equal(3, drawn.Length);
+            Assert.False(CardMask.FromCards(drawn).Overlaps(CardMask.FromCards(dead)));
+            Assert.True(PresetBoards.MatchesFlop(preset.Id, drawn[0], drawn[1], drawn[2]));
+        }
+    }
 }

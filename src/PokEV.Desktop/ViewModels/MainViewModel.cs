@@ -5,6 +5,7 @@ using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Cards;
 using PokEV.Engine.Combos;
 using PokEV.Engine.Equity;
+using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
@@ -31,8 +32,8 @@ public sealed class SavedRangeItemViewModel
         {
             var parsed = RangeParser.Parse(model.RangeText);
             ComboCount = parsed.Count;
-            double pct = parsed.TotalWeight / Combo.TotalCombos * 100.0;
-            SummaryText = $"{parsed.Count} combos ({pct:0.1}%)";
+            double pct = PercentageFormatter.ClampPercent(parsed.TotalWeight / Combo.TotalCombos * 100.0);
+            SummaryText = $"{parsed.Count} combos ({PercentageFormatter.Format(pct)})";
         }
         catch
         {
@@ -120,6 +121,10 @@ public sealed class MainViewModel : ObservableObject
         RemovePlayerCommand = new RelayCommand<PlayerSlotViewModel>(RemovePlayer);
         ClearBoardCommand = new RelayCommand(() => BoardText = string.Empty);
         RandomBoardCommand = new RelayCommand(DrawRandomBoardStep);
+        RandomFlopCommand = new RelayCommand(DrawRandomFlop);
+        RandomTurnCommand = new RelayCommand(DrawRandomTurn);
+        RandomRiverCommand = new RelayCommand(DrawRandomRiver);
+        RandomFullBoardCommand = new RelayCommand(DrawFullBoard);
         ApplyBoardPresetCommand = new RelayCommand<BoardPreset>(ApplyBoardPreset);
         SelectPlayerTargetCommand = new RelayCommand<PlayerSlotViewModel>(p => SelectedPlayer = p);
         ApplyPresetCommand = new RelayCommand<PresetItemViewModel>(ApplyPreset);
@@ -171,6 +176,10 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand<PlayerSlotViewModel> RemovePlayerCommand { get; }
     public RelayCommand ClearBoardCommand { get; }
     public RelayCommand RandomBoardCommand { get; }
+    public RelayCommand RandomFlopCommand { get; }
+    public RelayCommand RandomTurnCommand { get; }
+    public RelayCommand RandomRiverCommand { get; }
+    public RelayCommand RandomFullBoardCommand { get; }
     public RelayCommand<BoardPreset> ApplyBoardPresetCommand { get; }
     public RelayCommand<PlayerSlotViewModel> SelectPlayerTargetCommand { get; }
     public RelayCommand<PresetItemViewModel> ApplyPresetCommand { get; }
@@ -298,6 +307,9 @@ public sealed class MainViewModel : ObservableObject
             {
                 UpdateCardRemoval();
                 OnPropertyChanged(nameof(BoardSlots));
+                OnPropertyChanged(nameof(FlopSlots));
+                OnPropertyChanged(nameof(TurnSlot));
+                OnPropertyChanged(nameof(RiverSlot));
                 if (AutoCalculate)
                 {
                     _ = CalculateEquityAsync();
@@ -307,6 +319,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public IReadOnlyList<BoardCardSlotViewModel> BoardSlots => BoardCardSlotViewModel.BuildSlots(BoardText);
+    public IReadOnlyList<BoardCardSlotViewModel> FlopSlots => BoardSlots.Take(3).ToArray();
+    public BoardCardSlotViewModel TurnSlot => BoardSlots[3];
+    public BoardCardSlotViewModel RiverSlot => BoardSlots[4];
 
     public string DeadCardsText
     {
@@ -581,21 +596,48 @@ public sealed class MainViewModel : ObservableObject
         BoardText = string.Join(" ", next.Select(c => c.ToString()));
     }
 
+    private void DrawRandomFlop()
+    {
+        var next = BoardGenerator.DrawRandomFlop(GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    private void DrawRandomTurn()
+    {
+        Card[] current = [];
+        try { current = Card.ParseCards(BoardText); } catch { current = []; }
+        var next = BoardGenerator.DrawRandomTurn(current, GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    private void DrawRandomRiver()
+    {
+        Card[] current = [];
+        try { current = Card.ParseCards(BoardText); } catch { current = []; }
+        var next = BoardGenerator.DrawRandomRiver(current, GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    private void DrawFullBoard()
+    {
+        Card[] current = [];
+        try { current = Card.ParseCards(BoardText); } catch { current = []; }
+        var next = BoardGenerator.DrawFullBoard(current, GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
     private void ApplyBoardPreset(BoardPreset? preset)
     {
         if (preset is null) return;
-        var presetCards = Card.ParseCards(preset.BoardText);
-        var blockedMask = CardMask.FromCards(GetBlockedCardsForBoard());
-        foreach (var c in presetCards)
+        try
         {
-            if (blockedMask.Contains(c))
-            {
-                BoardError = $"Texture « {preset.Name} » impossible : {c} est déjà utilisée dans une main exacte ou les cartes mortes.";
-                return;
-            }
+            var sample = BoardGenerator.DrawRandomFlopForPreset(preset.Id, GetBlockedCardsForBoard());
+            BoardText = string.Join(" ", sample.Select(c => c.ToString()));
         }
-
-        BoardText = preset.BoardText;
+        catch (Exception ex)
+        {
+            BoardError = ex.Message;
+        }
     }
 
     private Card[] GetBlockedCardsForBoard()
@@ -762,7 +804,7 @@ public sealed class MainViewModel : ObservableObject
         foreach (var preset in PresetRanges.All)
         {
             if (SelectedPresetCategory != "Toutes" && preset.Category != SelectedPresetCategory) continue;
-            FilteredPresets.Add(new PresetItemViewModel(preset, $"{preset.Percentage:0.0}%"));
+            FilteredPresets.Add(new PresetItemViewModel(preset, PercentageFormatter.Format(preset.Percentage)));
         }
     }
 

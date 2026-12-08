@@ -17,8 +17,8 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="{Binding SelectionSummary}" FontWeight="Bold" FontSize="14" Foreground="#0F172A" />
-                <TextBlock Text="Les cartes déjà assignées ailleurs (J1, J2, Board) sont grisées et marquées pour éviter tout doublon."
-                           FontSize="11" Foreground="#64748B" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding HelperHint}"
+                           FontSize="11" Foreground="#64748B" Margin="0,2,0,0" TextWrapping="Wrap" />
             </StackPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Effacer" Command="{Binding ClearCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </DockPanel>

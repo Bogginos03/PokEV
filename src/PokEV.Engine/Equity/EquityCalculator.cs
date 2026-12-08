@@ -705,10 +705,10 @@ public static class EquityCalculator
         var players = new PlayerEquity[filteredRanges.Length];
         for (int p = 0; p < filteredRanges.Length; p++)
         {
-            double winRate = winTotal[p] / totalWeight;
-            double tieRate = tieTotal[p] / totalWeight;
-            double tieEq = tieEqTotal[p] / totalWeight;
-            double equity = winRate + tieEq;
+            double winRate = totalWeight > 0 ? PercentageFormatter.ClampUnit(winTotal[p] / totalWeight) : 0.0;
+            double tieRate = totalWeight > 0 ? PercentageFormatter.ClampUnit(tieTotal[p] / totalWeight) : 0.0;
+            double tieEq = totalWeight > 0 ? PercentageFormatter.ClampUnit(tieEqTotal[p] / totalWeight) : 0.0;
+            double equity = PercentageFormatter.ClampUnit(winRate + tieEq);
 
             players[p] = new PlayerEquity(
                 PlayerIndex: p,

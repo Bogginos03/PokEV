@@ -174,46 +174,139 @@
                         <!-- Board + Studied Hand Card -->
                         <Border Style="{StaticResource DashboardCard}" Padding="14" Margin="0,0,0,12">
                             <StackPanel>
-                                <!-- Board Tiles & Buttons -->
-                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,4">
-                                        <TextBlock Text="Board (Flop · Turn · River)" FontWeight="Bold" FontSize="14" />
-                                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,4,0,0"
-                                                ToolTip="Card Removal : impact des cartes connues qui retirent les combinaisons impossibles.">
-                                            <TextBlock Text="{Binding Postflop.CardRemovalBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#1D4ED8" />
+                                <!-- Board Mode Header & Card Removal -->
+                                <DockPanel Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Board" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Border CornerRadius="5" Padding="8,3" Margin="0,0,8,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#F1F5F9" />
+                                                    <Setter Property="BorderBrush" Value="#CBD5E1" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Postflop.IsExactBoardMode}" Value="True">
+                                                            <Setter Property="Background" Value="#ECFDF5" />
+                                                            <Setter Property="BorderBrush" Value="#6EE7B7" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Postflop.IsTextureMode}" Value="True">
+                                                            <Setter Property="Background" Value="#EEF2FF" />
+                                                            <Setter Property="BorderBrush" Value="#A5B4FC" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Postflop.BoardModeBadgeText}" FontSize="11" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#475569" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Postflop.IsExactBoardMode}" Value="True">
+                                                                <Setter Property="Foreground" Value="#047857" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Postflop.IsTextureMode}" Value="True">
+                                                                <Setter Property="Foreground" Value="#4338CA" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </Border>
                                     </StackPanel>
+                                    <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="5" Padding="8,3"
+                                            ToolTip="Card Removal : impact des cartes connues qui retirent les combinaisons impossibles.">
+                                        <TextBlock Text="{Binding Postflop.CardRemovalBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#1D4ED8" />
+                                    </Border>
+                                </DockPanel>
 
-                                    <ItemsControl ItemsSource="{Binding Postflop.BoardSlots}" Margin="0,0,12,4" VerticalAlignment="Center">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="38" Height="46" Margin="0,0,5,0" ToolTip="{Binding SlotLabel}">
-                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                        <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="13.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
-                                                        <TextBlock Text="{Binding SuitSymbol}" FontSize="12" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                <!-- Separated Streets: [ Flop (3) ] | [ Turn (1) ] | [ River (1) ] + Street Buttons -->
+                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,10,4">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <!-- FLOP (3 cards) -->
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="FLOP (3)" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                                                <ItemsControl ItemsSource="{Binding Postflop.FlopSlots}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" Margin="0,0,4,0" ToolTip="{Binding SlotLabel}">
+                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                    <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding SuitSymbol}" FontSize="11.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
+
+                                            <!-- TURN (1 card + "+ Turn" button) -->
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="TURN" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" ToolTip="{Binding Postflop.TurnSlot.SlotLabel}">
+                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding Postflop.TurnSlot.RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Postflop.TurnSlot.SuitSymbol}" FontSize="11.5" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button Style="{StaticResource SecondaryButton}"
+                                                            Command="{Binding Postflop.RandomTurnCommand}"
+                                                            Content="+ Turn"
+                                                            Padding="7,3"
+                                                            FontSize="10.5"
+                                                            Margin="5,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            ToolTip="Tirer une Turn aléatoire (complète le Flop si vide, ou relance la Turn)" />
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
+
+                                            <!-- RIVER (1 card + "+ River" button) -->
+                                            <StackPanel>
+                                                <TextBlock Text="RIVER" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" ToolTip="{Binding Postflop.RiverSlot.SlotLabel}">
+                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding Postflop.RiverSlot.RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Postflop.RiverSlot.SuitSymbol}" FontSize="11.5" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button Style="{StaticResource SecondaryButton}"
+                                                            Command="{Binding Postflop.RandomRiverCommand}"
+                                                            Content="+ River"
+                                                            Padding="7,3"
+                                                            FontSize="10.5"
+                                                            Margin="5,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            ToolTip="Tirer une River aléatoire (complète Flop/Turn si vides, ou relance la River)" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
 
                                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenPostflopBoardPicker_Click" Margin="0,0,6,0" />
-                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding Postflop.RandomBoardCommand}" Content="Board aléatoire" Margin="0,0,6,0"
-                                                ToolTip="Tire Flop (3), Turn (+1) ou River (+1) en excluant les cartes en main [Espace]" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.ClearBoardCommand}" Content="Vider"
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenPostflopBoardPicker_Click" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding Postflop.RandomFlopCommand}" Content="Flop aléatoire" Padding="11,6" Margin="0,0,6,4"
+                                                ToolTip="Tire uniquement un Flop de 3 cartes (sans Turn ni River)" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomFullBoardCommand}" Content="Board complet (5 cartes)" Margin="0,0,6,4"
+                                                ToolTip="Tire ou complète tout le board jusqu'à 5 cartes d'un coup" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.ClearBoardCommand}" Content="Vider" Margin="0,0,0,4"
                                                 ToolTip="Passer en analyse statistique globale (board vide) [Échap]" />
                                     </WrapPanel>
                                 </WrapPanel>
 
-                                <!-- Training Textures -->
-                                <WrapPanel Margin="0,0,0,10">
-                                    <TextBlock Text="Textures rapides :" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                <!-- Training Textures (Range of Flops) -->
+                                <WrapPanel Margin="0,0,0,8">
+                                    <TextBlock Text="Textures rapides (range de flops) :" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,8,4" />
                                     <ItemsControl ItemsSource="{Binding Postflop.BoardPresets}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -222,16 +315,54 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Button Style="{StaticResource ChipButton}"
-                                                        Content="{Binding Name}"
-                                                        ToolTip="{Binding Description}"
-                                                        Command="{Binding DataContext.Postflop.ApplyBoardPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                <Button Command="{Binding DataContext.Postflop.ApplyBoardPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
-                                                        Margin="0,0,6,4" />
+                                                        Content="{Binding Name}"
+                                                        ToolTip="{Binding ToolTipText}"
+                                                        Margin="0,0,6,4">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource ChipButton}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="#4F46E5" />
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                    <Setter Property="BorderBrush" Value="#4338CA" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </WrapPanel>
+
+                                <!-- Active Texture Range Banner (visual distinction vs Precise Board Mode) -->
+                                <Border Background="#EEF2FF" BorderBrush="#A5B4FC" BorderThickness="1.5" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
+                                        Visibility="{Binding Postflop.IsTextureMode, Converter={StaticResource BoolToVis}}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <Button Style="{StaticResource PrimaryButton}"
+                                                    Command="{Binding Postflop.DrawExampleFromTextureCommand}"
+                                                    Content="Tirer un exemple précis"
+                                                    Padding="10,5" FontSize="11.5" Margin="0,0,6,0"
+                                                    ToolTip="Tire un flop réel correspondant à cette texture et passe en Mode Board Précis" />
+                                            <Button Style="{StaticResource SecondaryButton}"
+                                                    Command="{Binding Postflop.ClearBoardCommand}"
+                                                    Content="Revenir au board vide"
+                                                    Padding="9,5" FontSize="11.5" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                <TextBlock Text="{Binding Postflop.ActiveTextureTitle}" FontWeight="Bold" FontSize="12.5" Foreground="#312E81" VerticalAlignment="Center" />
+                                                <Border Background="#4F46E5" CornerRadius="4" Padding="6,1.5" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding Postflop.ActiveTextureBadge}" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Postflop.ActiveTextureExplanation}" FontSize="11.5" Foreground="#3730A3" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
 
                                 <!-- Studied Hand Mode Toggle (Range vs Main exacte) + Inputs -->
                                 <WrapPanel Margin="0,0,0,8">
@@ -253,7 +384,7 @@
                                                     </ControlTemplate>
                                                 </RadioButton.Template>
                                             </RadioButton>
-                                            <RadioButton IsChecked="{Binding Postflop.IsExactHandMode, Mode=TwoWay}" Cursor="Hand">
+                                            <RadioButton IsChecked="{Binding Postflop.IsExactHandMode, Mode=TwoWay}" Click="SetPostflopExactHandMode_Click" Cursor="Hand">
                                                 <RadioButton.Template>
                                                     <ControlTemplate TargetType="RadioButton">
                                                         <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="9,3">
@@ -493,7 +624,7 @@
                                                                                 <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" />
                                                                             </StackPanel>
                                                                             <TextBlock Grid.Column="1" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="6,0,6,0" />
-                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" Width="42" TextAlignment="Right" />
+                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" MinWidth="66" TextAlignment="Right" />
                                                                         </Grid>
                                                                         <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="4" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
                                                                     </StackPanel>
@@ -548,7 +679,7 @@
                                                                                 <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" />
                                                                             </StackPanel>
                                                                             <TextBlock Grid.Column="1" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="6,0,6,0" />
-                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" Width="42" TextAlignment="Right" />
+                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" MinWidth="66" TextAlignment="Right" />
                                                                         </Grid>
                                                                         <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="4" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
                                                                     </StackPanel>
@@ -577,8 +708,8 @@
                     <!-- Right Flop-E Panel: Directly Editable 13x13 Matrix -->
                     <Border x:Name="FlopRightPanel" Grid.Row="0" Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="14" VerticalAlignment="Top">
                         <StackPanel>
-                            <controls:InteractiveMatrixControl DataContext="{Binding Postflop.MatrixController}" Height="480" />
-                            <TextBlock Text="Cliquez/glissez pour éditer directement · Ctrl+Survol/Clic (↖) : plage X+ · Ctrl+Z/Y : Annuler/Rétablir"
+                            <controls:InteractiveMatrixControl DataContext="{Binding Postflop.MatrixController}" Height="490" />
+                            <TextBlock Text="Cliquez/glissez pour éditer directement · Ctrl+Survol/Clic (↖ ← ↑) : plage X+ · Ctrl+Z/Y : Annuler/Rétablir"
                                        Foreground="{StaticResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
@@ -607,29 +738,69 @@
                                 <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <TextBlock Text="Board" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,4" />
 
-                                    <ItemsControl ItemsSource="{Binding BoardSlots}" Margin="0,0,12,4" VerticalAlignment="Center">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="42" Margin="0,0,5,0" ToolTip="{Binding SlotLabel}">
-                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                        <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
-                                                        <TextBlock Text="{Binding SuitSymbol}" FontSize="12" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="8,5" Margin="0,0,10,4">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <!-- FLOP -->
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="FLOP (3)" FontSize="9" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                <ItemsControl ItemsSource="{Binding FlopSlots}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="34" Height="40" Margin="0,0,4,0" ToolTip="{Binding SlotLabel}">
+                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                    <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding SuitSymbol}" FontSize="11" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
+
+                                            <!-- TURN -->
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="TURN" FontSize="9" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="34" Height="40" ToolTip="{Binding TurnSlot.SlotLabel}">
+                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding TurnSlot.RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding TurnSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                            <TextBlock Text="{Binding TurnSlot.SuitSymbol}" FontSize="11" Foreground="{Binding TurnSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding RandomTurnCommand}" Content="+ Turn" Padding="6,3" FontSize="10.5" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
+
+                                            <!-- RIVER -->
+                                            <StackPanel>
+                                                <TextBlock Text="RIVER" FontSize="9" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="34" Height="40" ToolTip="{Binding RiverSlot.SlotLabel}">
+                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding RiverSlot.RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding RiverSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                            <TextBlock Text="{Binding RiverSlot.SuitSymbol}" FontSize="11" Foreground="{Binding RiverSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding RandomRiverCommand}" Content="+ River" Padding="6,3" FontSize="10.5" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
 
                                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenBoardPicker_Click" Margin="0,0,6,0" />
-                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding RandomBoardCommand}" Content="Board aléatoire" Margin="0,0,6,0"
-                                                ToolTip="Tire Flop / Turn / River en excluant les mains exactes [Espace]" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding ClearBoardCommand}" Content="Vider"
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenBoardPicker_Click" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding RandomFlopCommand}" Content="Flop aléatoire" Padding="11,6" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding RandomFullBoardCommand}" Content="Board complet (5)" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding ClearBoardCommand}" Content="Vider" Margin="0,0,0,4"
                                                 ToolTip="Vider le board [Échap]" />
                                     </WrapPanel>
                                 </WrapPanel>
@@ -779,7 +950,7 @@
                                                                     </ControlTemplate>
                                                                 </RadioButton.Template>
                                                             </RadioButton>
-                                                            <RadioButton IsChecked="{Binding IsExactHandMode, Mode=TwoWay}" Cursor="Hand">
+                                                            <RadioButton IsChecked="{Binding IsExactHandMode, Mode=TwoWay}" Click="SetPlayerExactHandMode_Click" Tag="{Binding}" Cursor="Hand">
                                                                 <RadioButton.Template>
                                                                     <ControlTemplate TargetType="RadioButton">
                                                                         <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="7,3">

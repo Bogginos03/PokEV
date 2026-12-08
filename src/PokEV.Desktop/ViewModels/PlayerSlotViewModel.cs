@@ -3,6 +3,7 @@ using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Cards;
 using PokEV.Engine.Combos;
 using PokEV.Engine.Equity;
+using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
@@ -292,10 +293,11 @@ public sealed class PlayerSlotViewModel : ObservableObject
                 return "0 combo (vide)";
             }
 
-            double pct = _parsedRange.TotalWeight / Combo.TotalCombos * 100.0;
+            double pct = PercentageFormatter.ClampPercent(_parsedRange.TotalWeight / Combo.TotalCombos * 100.0);
+            string pctText = PercentageFormatter.Format(pct);
             return _availableCombosAfterRemoval != _parsedRange.Count
-                ? $"{_parsedRange.Count:N0} → {_availableCombosAfterRemoval:N0} combos ({pct:0.1}%)"
-                : $"{_parsedRange.Count:N0} combos ({pct:0.1}%)";
+                ? $"{_parsedRange.Count:N0} → {_availableCombosAfterRemoval:N0} combos ({pctText})"
+                : $"{_parsedRange.Count:N0} combos ({pctText})";
         }
     }
 
@@ -304,9 +306,9 @@ public sealed class PlayerSlotViewModel : ObservableObject
     public double TieRate { get => _tieRate; private set { if (SetProperty(ref _tieRate, value)) OnPropertyChanged(nameof(WinTieText)); } }
     public bool HasResult { get => _hasResult; private set { if (SetProperty(ref _hasResult, value)) { OnPropertyChanged(nameof(EquityPercentText)); OnPropertyChanged(nameof(WinTieText)); } } }
 
-    public string EquityPercentText => HasResult ? $"{Equity * 100.0:0.00} %" : "—";
+    public string EquityPercentText => HasResult ? PercentageFormatter.Format(Equity * 100.0) : "—";
     public double EquityBarFraction => HasResult ? Math.Clamp(Equity, 0.0, 1.0) : 0.0;
-    public string WinTieText => HasResult ? $"Win {WinRate * 100.0:0.0}% · Tie {TieRate * 100.0:0.0}%" : string.Empty;
+    public string WinTieText => HasResult ? $"Win {PercentageFormatter.Format(WinRate * 100.0)} · Tie {PercentageFormatter.Format(TieRate * 100.0)}" : string.Empty;
 
     public void SetExactHand(IReadOnlyList<Card> cards)
     {

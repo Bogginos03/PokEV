@@ -134,6 +134,30 @@ public partial class MainWindow : Window
         _viewModel.Postflop.IsExactHandMode = false;
     }
 
+    private void SetPostflopExactHandMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Postflop.ExactCards.Count < 2)
+        {
+            if (!OpenPostflopExactHandPickerDialog() && _viewModel.Postflop.ExactCards.Count < 2)
+            {
+                _viewModel.Postflop.IsExactHandMode = false;
+            }
+        }
+    }
+
+    private void SetPlayerExactHandMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: PlayerSlotViewModel player }) return;
+
+        if (player.ExactCards.Count < 2)
+        {
+            if (!OpenPlayerExactHandPickerDialog(player) && player.ExactCards.Count < 2)
+            {
+                player.IsExactHandMode = false;
+            }
+        }
+    }
+
     private void OpenRangeEditorForPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: PlayerSlotViewModel player }) return;
@@ -192,20 +216,28 @@ public partial class MainWindow : Window
     private void OpenPlayerExactHandPicker_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: PlayerSlotViewModel player }) return;
+        OpenPlayerExactHandPickerDialog(player);
+    }
 
+    private bool OpenPlayerExactHandPickerDialog(PlayerSlotViewModel player)
+    {
         var allocated = _viewModel.GetAllocatedCardsForEquitE(excludeOwner: player.ShortBadge);
         var pickerVm = new UnifiedCardPickerViewModel(
             $"Main exacte — {player.DisplayName}",
             player.ShortBadge,
             maxCards: 2,
             player.ExactCards,
-            allocated);
+            allocated,
+            fifoReplace: true);
 
         var dialog = new BoardPickerWindow(pickerVm) { Owner = this };
         if (dialog.ShowDialog() == true)
         {
             player.SetExactHand(pickerVm.SelectedCards);
+            return true;
         }
+
+        return false;
     }
 
     private void OpenPostflopBoardPicker_Click(object sender, RoutedEventArgs e)
@@ -230,18 +262,27 @@ public partial class MainWindow : Window
 
     private void OpenPostflopExactHandPicker_Click(object sender, RoutedEventArgs e)
     {
+        OpenPostflopExactHandPickerDialog();
+    }
+
+    private bool OpenPostflopExactHandPickerDialog()
+    {
         var allocated = _viewModel.Postflop.GetAllocatedCards(excludeOwner: "Main");
         var pickerVm = new UnifiedCardPickerViewModel(
             "Sélectionner la main exacte (Flop-E)",
             "Main",
             maxCards: 2,
             _viewModel.Postflop.ExactCards,
-            allocated);
+            allocated,
+            fifoReplace: true);
 
         var dialog = new BoardPickerWindow(pickerVm) { Owner = this };
         if (dialog.ShowDialog() == true)
         {
             _viewModel.Postflop.SetExactHand(pickerVm.SelectedCards);
+            return true;
         }
+
+        return false;
     }
 }

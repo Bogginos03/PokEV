@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows.Media;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Cards;
 
@@ -26,12 +25,12 @@ public sealed class DeckCardViewModel : ObservableObject
 
         var suitColor = card.Suit switch
         {
-            Suit.Hearts => Color.FromRgb(0xDC, 0x26, 0x26),
-            Suit.Diamonds => Color.FromRgb(0x25, 0x63, 0xEB),
-            Suit.Clubs => Color.FromRgb(0x05, 0x96, 0x69),
-            _ => Color.FromRgb(0x0F, 0x17, 0x2A)
+            Suit.Hearts => System.Windows.Media.Color.FromRgb(0xDC, 0x26, 0x26),
+            Suit.Diamonds => System.Windows.Media.Color.FromRgb(0x25, 0x63, 0xEB),
+            Suit.Clubs => System.Windows.Media.Color.FromRgb(0x05, 0x96, 0x69),
+            _ => System.Windows.Media.Color.FromRgb(0x0F, 0x17, 0x2A)
         };
-        SuitBrush = new SolidColorBrush(suitColor);
+        SuitBrush = new System.Windows.Media.SolidColorBrush(suitColor);
         SuitBrush.Freeze();
     }
 
@@ -39,7 +38,7 @@ public sealed class DeckCardViewModel : ObservableObject
     public string Label { get; }
     public string RankText { get; }
     public string SuitSymbol { get; }
-    public SolidColorBrush SuitBrush { get; }
+    public System.Windows.Media.SolidColorBrush SuitBrush { get; }
 
     public bool IsSelected
     {
@@ -70,24 +69,28 @@ public sealed class DeckCardViewModel : ObservableObject
 
 /// <summary>
 /// Unified 52-card selector with explicit blocker badges (J1, J2, Board, Mort)
-/// preventing duplicate card assignments across exact hands and the board.
+/// and FIFO 2-card replacement when picking exact hands.
 /// </summary>
 public sealed class UnifiedCardPickerViewModel : ObservableObject
 {
     private readonly List<Card> _selectedCards = new(5);
+    private readonly Dictionary<Card, DeckCardViewModel> _cardLookup = new(52);
     private readonly int _maxCards;
     private readonly string _targetLabel;
+    private readonly bool _fifoReplace;
 
     public UnifiedCardPickerViewModel(
         string windowTitle,
         string targetLabel,
         int maxCards,
         IReadOnlyList<Card> initialSelectedCards,
-        IReadOnlyDictionary<Card, string> blockedCardsWithBadges)
+        IReadOnlyDictionary<Card, string> blockedCardsWithBadges,
+        bool? fifoReplace = null)
     {
         WindowTitle = windowTitle;
         _targetLabel = targetLabel;
         _maxCards = maxCards;
+        _fifoReplace = fifoReplace ?? (maxCards == 2);
 
         foreach (var c in initialSelectedCards)
         {
@@ -107,12 +110,14 @@ public sealed class UnifiedCardPickerViewModel : ObservableObject
                 bool isBlocked = blockedCardsWithBadges.TryGetValue(card, out string? ownerBadge);
                 bool isSelected = _selectedCards.Contains(card);
 
-                Cards.Add(new DeckCardViewModel(card)
+                var cardVm = new DeckCardViewModel(card)
                 {
                     IsSelected = isSelected,
                     IsDisabled = isBlocked,
                     AssignedBadge = isBlocked ? (ownerBadge ?? "Bloqué") : (isSelected ? _targetLabel : string.Empty)
-                });
+                };
+                Cards.Add(cardVm);
+                _cardLookup[card] = cardVm;
             }
         }
 
@@ -132,6 +137,11 @@ public sealed class UnifiedCardPickerViewModel : ObservableObject
     public string SelectionSummary =>
         $"{_targetLabel} — {_selectedCards.Count} / {_maxCards} cartes : {(string.IsNullOrEmpty(SelectedCardsText) ? "aucune" : SelectedCardsText)}";
 
+    public string HelperHint =>
+        _fifoReplace
+            ? "Cliquez sur une nouvelle carte quand 2 cartes sont déjà choisies pour remplacer automatiquement la plus ancienne (sans effacer)."
+            : "Les cartes déjà assignées ailleurs (J1, J2, Board) sont grisées et marquées pour éviter tout doublon.";
+
     private void ToggleCard(DeckCardViewModel? vm)
     {
         if (vm is null || vm.IsDisabled)
@@ -147,6 +157,20 @@ public sealed class UnifiedCardPickerViewModel : ObservableObject
         }
         else if (_selectedCards.Count < _maxCards)
         {
+            _selectedCards.Add(vm.Card);
+            vm.IsSelected = true;
+            vm.AssignedBadge = _targetLabel;
+        }
+        else if (_fifoReplace && _maxCards > 0)
+        {
+            var oldest = _selectedCards[0];
+            _selectedCards.RemoveAt(0);
+            if (_cardLookup.TryGetValue(oldest, out var oldestVm))
+            {
+                oldestVm.IsSelected = false;
+                oldestVm.AssignedBadge = string.Empty;
+            }
+
             _selectedCards.Add(vm.Card);
             vm.IsSelected = true;
             vm.AssignedBadge = _targetLabel;

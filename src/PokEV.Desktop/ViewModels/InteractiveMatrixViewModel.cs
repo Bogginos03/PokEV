@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Combos;
+using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
@@ -18,14 +19,15 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private HandRange _currentRange = HandRange.Empty;
     private string _currentRangeText = string.Empty;
     private string _title = "Matrice 13×13";
-    private string _summaryText = "0 combos (0.0%)";
-    private string _pairsStat = "0 (0.0%)";
-    private string _suitedStat = "0 (0.0%)";
-    private string _offsuitStat = "0 (0.0%)";
+    private string _summaryText = "0 combos (0.000 %)";
+    private string _pairsStat = "0 (0.000 %)";
+    private string _suitedStat = "0 (0.000 %)";
+    private string _offsuitStat = "0 (0.000 %)";
     private double _brushWeightPercent = 100.0;
     private double _strengthPercent;
     private double _dragPaintWeight = 1.0;
     private string? _pendingUndoSnapshot;
+    private MatrixCellViewModel? _lastWheelUndoCell;
     private bool _suppressSliderCallback;
     private bool _isReadOnlyOverlay;
 
@@ -129,7 +131,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         }
     }
 
-    public string SliderSummaryText => $"{StrengthPercent:0.#}% · {_currentRange.Count:N0} combos";
+    public string SliderSummaryText => $"{PercentageFormatter.Format(StrengthPercent)} · {_currentRange.Count:N0} combos";
 
     public void AttachEditorTarget(Action<string>? onRangeEdited)
     {
@@ -141,6 +143,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         _undoStack.Clear();
         _redoStack.Clear();
         _pendingUndoSnapshot = null;
+        _lastWheelUndoCell = null;
         _currentRangeText = initialRangeText;
         NotifyHistoryChanged();
     }
@@ -153,6 +156,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         }
 
         IsReadOnlyOverlay = false;
+        _lastWheelUndoCell = null;
         _currentRangeText = rangeText;
         UpdateVisualCells(range, title, syncSlider: true);
     }
@@ -183,6 +187,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     {
         if (IsReadOnlyOverlay) return;
 
+        _lastWheelUndoCell = null;
         _pendingUndoSnapshot = _currentRangeText;
         if (erase)
         {
@@ -218,10 +223,47 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     {
         if (IsReadOnlyOverlay) return;
 
+        _lastWheelUndoCell = null;
         PushUndo(_currentRangeText);
         double weight = BrushWeightPercent > 0 ? BrushWeightPercent / 100.0 : 1.0;
         var updated = HandMatrix.SelectPlusRange(_currentRange, cell.Row, cell.Col, weight);
         CommitUpdatedRange(updated);
+    }
+
+    public void AdjustCellWeightByStep(MatrixCellViewModel cell, int stepDelta)
+    {
+        if (IsReadOnlyOverlay || stepDelta == 0) return;
+
+        if (!ReferenceEquals(_lastWheelUndoCell, cell))
+        {
+            PushUndo(_currentRangeText);
+            _lastWheelUndoCell = cell;
+        }
+
+        double current = cell.IsSelected ? cell.AverageWeight : 0.0;
+        int nextStep;
+        if (stepDelta > 0)
+        {
+            nextStep = (int)Math.Floor(current * 10.0 + 1e-6) + stepDelta;
+        }
+        else
+        {
+            nextStep = (int)Math.Ceiling(current * 10.0 - 1e-6) + stepDelta;
+        }
+
+        double nextWeight = Math.Clamp(nextStep, 0, 10) / 10.0;
+        if (Math.Abs(nextWeight - current) < 1e-6 && ((stepDelta > 0 && current >= 1.0 - 1e-6) || (stepDelta < 0 && current <= 1e-6)))
+        {
+            return;
+        }
+
+        var updated = HandMatrix.SetCellWeight(_currentRange, cell.Row, cell.Col, nextWeight);
+        CommitUpdatedRange(updated);
+    }
+
+    public void ResetWheelUndoGrouping()
+    {
+        _lastWheelUndoCell = null;
     }
 
     public void UpdateCtrlPreview(MatrixCellViewModel? hoveredCell, bool isCtrlDown)
@@ -280,6 +322,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private void SelectAll()
     {
         if (IsReadOnlyOverlay) return;
+        _lastWheelUndoCell = null;
         PushUndo(_currentRangeText);
         CommitUpdatedRange(HandRange.All);
     }
@@ -287,12 +330,14 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private void ClearAll()
     {
         if (IsReadOnlyOverlay) return;
+        _lastWheelUndoCell = null;
         PushUndo(_currentRangeText);
         CommitUpdatedRange(HandRange.Empty);
     }
 
     private void ApplyStrengthSlider(double percent)
     {
+        _lastWheelUndoCell = null;
         if (_pendingUndoSnapshot is null)
         {
             // Direct single-click jump on slider track without DragStarted
@@ -334,8 +379,8 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         _currentRange = range;
         Title = title;
 
-        double pct = range.TotalWeight / Combo.TotalCombos * 100.0;
-        SummaryText = $"{range.Count:N0} combos · {pct:0.1}%";
+        double pct = PercentageFormatter.ClampPercent(range.TotalWeight / Combo.TotalCombos * 100.0);
+        SummaryText = $"{range.Count:N0} combos · {PercentageFormatter.Format(pct)}";
 
         int pCount = 0, sCount = 0, oCount = 0;
         double pW = 0, sW = 0, oW = 0;
@@ -346,9 +391,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             else { oCount++; oW += wc.Weight; }
         }
 
-        PairsStat = $"{pCount} ({pW / Combo.TotalCombos * 100.0:0.1}%)";
-        SuitedStat = $"{sCount} ({sW / Combo.TotalCombos * 100.0:0.1}%)";
-        OffsuitStat = $"{oCount} ({oW / Combo.TotalCombos * 100.0:0.1}%)";
+        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
+        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
+        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
 
         var matrix = HandMatrix.FromRange(range);
         for (int r = 0; r < HandMatrix.Size; r++)

@@ -44,7 +44,7 @@ public sealed record PostflopAnalysisResult(
 {
     public int BlockedCombos => OriginalCombos - AvailableCombos;
     public double BlockedWeight => OriginalWeight - AvailableWeight;
-    public double BlockedPercentage => OriginalWeight > 0 ? (BlockedWeight / OriginalWeight) * 100.0 : 0.0;
+    public double BlockedPercentage => OriginalWeight > 0 ? PercentageFormatter.ClampPercent((BlockedWeight / OriginalWeight) * 100.0) : 0.0;
 }
 
 /// <summary>
@@ -55,6 +55,44 @@ public static class PostflopAnalyzer
     private const uint WheelMask = 0b1_0000_0000_1111u;
 
     private static readonly uint[] StraightWindows = BuildStraightWindows();
+
+    internal static readonly (string Key, string Label, string Tooltip, string Color)[] MadeDefinitions =
+    [
+        ("straight_flush", "Quinte Flush", "Suite de 5 cartes de la même couleur.", "#DB2777"),
+        ("quads", "Carré", "Quatre cartes de même rang.", "#9333EA"),
+        ("full_house", "Full House", "Un brelan accompagné d'une paire.", "#7C3AED"),
+        ("flush", "Couleur (Flush)", "Cinq cartes de la même enseigne.", "#6366F1"),
+        ("straight", "Quinte (Straight)", "Cinq cartes qui se suivent.", "#EA580C"),
+        ("set", "Brelan (Set)", "Paire en main touchant une carte du board (très dissimulé).", "#D97706"),
+        ("trips", "Brelan (Trips)", "Une carte en main combinée avec une paire sur le board.", "#CA8A04"),
+        ("two_pair", "Double Paire", "Deux paires distinctes.", "#059669"),
+        ("overpair", "Overpair", "Paire en main supérieure à la plus haute carte du board.", "#0284C7"),
+        ("top_pair", "Top Paire", "Paire formée avec la carte la plus haute du board.", "#2563EB"),
+        ("mid_pair", "Paire Intermédiaire", "Paire avec la deuxième carte du board ou entre la 1re et la 2e.", "#3B82F6"),
+        ("low_pair", "Paire Basse / Underpair", "Paire inférieure ou paire sur le board uniquement.", "#64748B"),
+        ("high_card", "Hauteur / Air", "Aucune paire faite au showdown pour l'instant.", "#94A3B8")
+    ];
+
+    internal static readonly (string Key, string Label, string Tooltip, string Color)[] DrawDefinitions =
+    [
+        ("flush_draw", "Tirage Couleur (FD)", "Flush Draw : 4 cartes de la même couleur (9 outs pour toucher couleur).", "#0D9488"),
+        ("oesd", "Tirage Quinte Bilatéral (OESD)", "Open-Ended Straight Draw : tirage suite ouvert par les deux bouts (8 outs).", "#D97706"),
+        ("gutshot", "Tirage Quinte Ventrale (GS)", "Gutshot : tirage suite intérieur nécessitant 1 rang précis (4 outs).", "#EAB308"),
+        ("combo_draw", "Combo Draw (FD + Quinte)", "Main combinant tirage couleur et tirage quinte (12 à 15+ outs).", "#DB2777"),
+        ("backdoor_fd", "Backdoor Couleur (BDFD)", "3 cartes d'une couleur au flop : nécessite turn et river assortis.", "#14B8A6"),
+        ("overcards", "2 Overcards (sans paire)", "Deux cartes en main supérieures à la plus haute carte du board (6 outs).", "#64748B")
+    ];
+
+    internal readonly record struct DrawFlags(
+        bool FlushDraw,
+        bool Oesd,
+        bool Gutshot,
+        bool ComboDraw,
+        bool BackdoorFd,
+        bool Overcards)
+    {
+        public bool HasRealDraw => FlushDraw || Oesd || Gutshot;
+    }
 
     public static PostflopAnalysisResult Analyze(
         HandRange range,
@@ -97,22 +135,7 @@ public static class PostflopAnalyzer
         Rank topBoardRank = distinctBoardRanksDesc[0];
         Rank? secondBoardRank = distinctBoardRanksDesc.Length >= 2 ? distinctBoardRanksDesc[1] : null;
 
-        var madeDefs = new (string Key, string Label, string Tooltip, string Color)[]
-        {
-            ("straight_flush", "Quinte Flush", "Suite de 5 cartes de la même couleur.", "#DB2777"),
-            ("quads", "Carré", "Quatre cartes de même rang.", "#9333EA"),
-            ("full_house", "Full House", "Un brelan accompagné d'une paire.", "#7C3AED"),
-            ("flush", "Couleur (Flush)", "Cinq cartes de la même enseigne.", "#6366F1"),
-            ("straight", "Quinte (Straight)", "Cinq cartes qui se suivent.", "#EA580C"),
-            ("set", "Brelan (Set)", "Paire en main touchant une carte du board (très dissimulé).", "#D97706"),
-            ("trips", "Brelan (Trips)", "Une carte en main combinée avec une paire sur le board.", "#CA8A04"),
-            ("two_pair", "Double Paire", "Deux paires distinctes.", "#059669"),
-            ("overpair", "Overpair", "Paire en main supérieure à la plus haute carte du board.", "#0284C7"),
-            ("top_pair", "Top Paire", "Paire formée avec la carte la plus haute du board.", "#2563EB"),
-            ("mid_pair", "Paire Intermédiaire", "Paire avec la deuxième carte du board ou entre la 1re et la 2e.", "#3B82F6"),
-            ("low_pair", "Paire Basse / Underpair", "Paire inférieure ou paire sur le board uniquement.", "#64748B"),
-            ("high_card", "Hauteur / Air", "Aucune paire faite au showdown pour l'instant.", "#94A3B8")
-        };
+        var madeDefs = MadeDefinitions;
 
         var madeCounters = new BucketAccumulator[madeDefs.Length];
         for (int i = 0; i < madeDefs.Length; i++)
@@ -121,15 +144,7 @@ public static class PostflopAnalyzer
         }
 
         bool canDraw = board.Count < 5;
-        var drawDefs = new (string Key, string Label, string Tooltip, string Color)[]
-        {
-            ("flush_draw", "Tirage Couleur (FD)", "Flush Draw : 4 cartes de la même couleur (9 outs pour toucher couleur).", "#0D9488"),
-            ("oesd", "Tirage Quinte Bilatéral (OESD)", "Open-Ended Straight Draw : tirage suite ouvert par les deux bouts (8 outs).", "#D97706"),
-            ("gutshot", "Tirage Quinte Ventrale (GS)", "Gutshot : tirage suite intérieur nécessitant 1 rang précis (4 outs).", "#EAB308"),
-            ("combo_draw", "Combo Draw (FD + Quinte)", "Main combinant tirage couleur et tirage quinte (12 à 15+ outs).", "#DB2777"),
-            ("backdoor_fd", "Backdoor Couleur (BDFD)", "3 cartes d'une couleur au flop : nécessite turn et river assortis.", "#14B8A6"),
-            ("overcards", "2 Overcards (sans paire)", "Deux cartes en main supérieures à la plus haute carte du board (6 outs).", "#64748B")
-        };
+        var drawDefs = DrawDefinitions;
 
         var drawCounters = new BucketAccumulator[drawDefs.Length];
         for (int i = 0; i < drawDefs.Length; i++)
@@ -207,7 +222,7 @@ public static class PostflopAnalyzer
                 .ToList()
             : [];
 
-        double Pct(double w) => totalWeight > 0 ? (w / totalWeight) * 100.0 : 0.0;
+        double Pct(double w) => totalWeight > 0 ? PercentageFormatter.ClampPercent((w / totalWeight) * 100.0) : 0.0;
         var dna = new RangeDnaSummary(
             Pct(strongWeight), strongWeight,
             Pct(mediumWeight), mediumWeight,
@@ -224,7 +239,7 @@ public static class PostflopAnalyzer
             drawResults);
     }
 
-    private static int ClassifyMadeHand(
+    internal static int ClassifyMadeHand(
         HandCategory category,
         Combo combo,
         ReadOnlySpan<int> boardRankCounts,
@@ -269,18 +284,14 @@ public static class PostflopAnalyzer
         }
     }
 
-    private static bool ClassifyDraws(
+    internal static DrawFlags ClassifyDrawFlags(
         HandCategory madeCategory,
-        WeightedCombo wc,
+        Combo combo,
         int boardCount,
         uint boardRankMask,
         ReadOnlySpan<int> boardSuitCounts,
-        Rank topBoardRank,
-        BucketAccumulator[] drawCounters)
+        Rank topBoardRank)
     {
-        var combo = wc.Combo;
-        double weight = wc.Weight;
-
         bool hasFlushDraw = false;
         bool hasBackdoorFd = false;
 
@@ -345,14 +356,36 @@ public static class PostflopAnalyzer
                             combo.Card1.Rank > topBoardRank &&
                             combo.Card2.Rank > topBoardRank;
 
-        if (hasFlushDraw) drawCounters[0].Add(combo, weight);
-        if (hasOesd) drawCounters[1].Add(combo, weight);
-        if (hasGutshot) drawCounters[2].Add(combo, weight);
-        if (hasFlushDraw && (hasOesd || hasGutshot)) drawCounters[3].Add(combo, weight);
-        if (!hasFlushDraw && hasBackdoorFd) drawCounters[4].Add(combo, weight);
-        if (hasOvercards) drawCounters[5].Add(combo, weight);
+        return new DrawFlags(
+            FlushDraw: hasFlushDraw,
+            Oesd: hasOesd,
+            Gutshot: hasGutshot,
+            ComboDraw: hasFlushDraw && (hasOesd || hasGutshot),
+            BackdoorFd: !hasFlushDraw && hasBackdoorFd,
+            Overcards: hasOvercards);
+    }
 
-        return hasFlushDraw || hasOesd || hasGutshot;
+    private static bool ClassifyDraws(
+        HandCategory madeCategory,
+        WeightedCombo wc,
+        int boardCount,
+        uint boardRankMask,
+        ReadOnlySpan<int> boardSuitCounts,
+        Rank topBoardRank,
+        BucketAccumulator[] drawCounters)
+    {
+        var combo = wc.Combo;
+        double weight = wc.Weight;
+        var flags = ClassifyDrawFlags(madeCategory, combo, boardCount, boardRankMask, boardSuitCounts, topBoardRank);
+
+        if (flags.FlushDraw) drawCounters[0].Add(combo, weight);
+        if (flags.Oesd) drawCounters[1].Add(combo, weight);
+        if (flags.Gutshot) drawCounters[2].Add(combo, weight);
+        if (flags.ComboDraw) drawCounters[3].Add(combo, weight);
+        if (flags.BackdoorFd) drawCounters[4].Add(combo, weight);
+        if (flags.Overcards) drawCounters[5].Add(combo, weight);
+
+        return flags.HasRealDraw;
     }
 
     private static uint[] BuildStraightWindows()
@@ -388,7 +421,7 @@ public static class PostflopAnalyzer
                 colorHex,
                 _combos.Count,
                 _weightedSum,
-                totalWeight > 0 ? (_weightedSum / totalWeight) * 100.0 : 0.0,
+                totalWeight > 0 ? PercentageFormatter.ClampPercent((_weightedSum / totalWeight) * 100.0) : 0.0,
                 _combos);
     }
 }

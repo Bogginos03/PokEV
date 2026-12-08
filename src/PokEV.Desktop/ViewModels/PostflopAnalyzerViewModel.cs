@@ -9,6 +9,27 @@ using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
 
+public sealed class BoardTextureChipViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public BoardTextureChipViewModel(BoardPreset preset)
+    {
+        Preset = preset;
+    }
+
+    public BoardPreset Preset { get; }
+    public string Id => Preset.Id;
+    public string Name => Preset.Name;
+    public string ToolTipText => $"{Preset.DetailedExplanation} ({Preset.ExamplesText})";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+}
+
 public sealed class PostflopCategoryViewModel : ObservableObject
 {
     private bool _isSelected;
@@ -29,7 +50,7 @@ public sealed class PostflopCategoryViewModel : ObservableObject
     public double WeightedCombos => Model.WeightedCombos;
     public double Percentage => Model.Percentage;
     public double BarFraction => Math.Clamp(Model.Percentage / 100.0, 0.0, 1.0);
-    public string PercentageText => $"{Model.Percentage:0.1}%";
+    public string PercentageText => PercentageFormatter.Format(Model.Percentage);
     public string CombosText => $"{Model.WeightedCombos:0.#} c.";
     public SolidColorBrush AccentBrush { get; }
 
@@ -55,13 +76,13 @@ public sealed class PreflopStatItemViewModel
     public string Tooltip => Model.Tooltip;
     public double Percentage => Model.Percentage;
     public double BarFraction => Math.Clamp(Model.Percentage / 100.0, 0.0, 1.0);
-    public string PercentageText => $"{Model.Percentage:0.1}%";
+    public string PercentageText => PercentageFormatter.Format(Model.Percentage);
     public SolidColorBrush AccentBrush { get; }
 }
 
 public sealed class PostflopAnalyzerViewModel : ObservableObject
 {
-    private string _boardText = "As Kd 7c";
+    private string _boardText = string.Empty;
     private string _deadCardsText = string.Empty;
     private string _rangeText = "TT+, AJs+, KQo, 50%:A5s";
     private string _savedRangeBackup = "TT+, AJs+, KQo, 50%:A5s";
@@ -75,20 +96,29 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     private HandRange _baseParsedRange = HandRange.Empty;
     private HandRange _filteredRange = HandRange.Empty;
     private bool _suppressMatrixSync;
+    private bool _suppressTextureClearOnBoardSet;
 
-    private bool _isEmptyBoardMode;
+    private BoardPreset? _activeTexturePreset;
+    private BoardTextureAnalysisResult? _lastTextureResult;
+
+    private bool _isEmptyBoardMode = true;
+    private bool _isTextureMode;
     private string _globalFlopHitText = "—";
     private string _averageEquityVsRandomText = "—";
     private string _preflopModeBadge = "Statistiques sur 19 600 flops";
+
+    private string _activeTextureTitle = string.Empty;
+    private string _activeTextureExplanation = string.Empty;
+    private string _activeTextureBadge = string.Empty;
 
     private GridLength _dnaStrongWidth = new(25, GridUnitType.Star);
     private GridLength _dnaMediumWidth = new(25, GridUnitType.Star);
     private GridLength _dnaDrawsWidth = new(25, GridUnitType.Star);
     private GridLength _dnaAirWidth = new(25, GridUnitType.Star);
-    private string _dnaStrongLabel = "Mains fortes : 0%";
-    private string _dnaMediumLabel = "Moyennes : 0%";
-    private string _dnaDrawsLabel = "Tirages : 0%";
-    private string _dnaAirLabel = "Air : 0%";
+    private string _dnaStrongLabel = "Mains fortes : 0.000 %";
+    private string _dnaMediumLabel = "Moyennes : 0.000 %";
+    private string _dnaDrawsLabel = "Tirages : 0.000 %";
+    private string _dnaAirLabel = "Air : 0.000 %";
 
     public PostflopAnalyzerViewModel()
     {
@@ -99,11 +129,16 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         MatrixController = new InteractiveMatrixViewModel();
         MatrixController.AttachEditorTarget(OnMatrixEditedByUser);
-        BoardPresets = PresetBoards.All;
+        BoardPresets = PresetBoards.All.Select(p => new BoardTextureChipViewModel(p)).ToList();
 
-        ClearBoardCommand = new RelayCommand(() => BoardText = string.Empty);
+        ClearBoardCommand = new RelayCommand(ClearBoardAndTexture);
         RandomBoardCommand = new RelayCommand(DrawRandomBoardStep);
-        ApplyBoardPresetCommand = new RelayCommand<BoardPreset>(ApplyBoardPreset);
+        RandomFlopCommand = new RelayCommand(DrawRandomFlop);
+        RandomTurnCommand = new RelayCommand(DrawRandomTurn);
+        RandomRiverCommand = new RelayCommand(DrawRandomRiver);
+        RandomFullBoardCommand = new RelayCommand(DrawFullBoard);
+        ApplyBoardPresetCommand = new RelayCommand<object>(ApplyBoardPreset);
+        DrawExampleFromTextureCommand = new RelayCommand(DrawExampleFromActiveTexture);
         SelectCategoryCommand = new RelayCommand<PostflopCategoryViewModel>(ToggleCategoryFilter);
         ClearFilterCommand = new RelayCommand(ClearCategoryFilter);
         ApplyPresetCommand = new RelayCommand<PresetItemViewModel>(p =>
@@ -124,11 +159,16 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     public ObservableCollection<PreflopStatItemViewModel> PreflopFlopFrequencies { get; }
     public ObservableCollection<PreflopStatItemViewModel> PreflopRiverProjections { get; }
     public InteractiveMatrixViewModel MatrixController { get; }
-    public IReadOnlyList<BoardPreset> BoardPresets { get; }
+    public IReadOnlyList<BoardTextureChipViewModel> BoardPresets { get; }
 
     public RelayCommand ClearBoardCommand { get; }
     public RelayCommand RandomBoardCommand { get; }
-    public RelayCommand<BoardPreset> ApplyBoardPresetCommand { get; }
+    public RelayCommand RandomFlopCommand { get; }
+    public RelayCommand RandomTurnCommand { get; }
+    public RelayCommand RandomRiverCommand { get; }
+    public RelayCommand RandomFullBoardCommand { get; }
+    public RelayCommand<object> ApplyBoardPresetCommand { get; }
+    public RelayCommand DrawExampleFromTextureCommand { get; }
     public RelayCommand<PostflopCategoryViewModel> SelectCategoryCommand { get; }
     public RelayCommand ClearFilterCommand { get; }
     public RelayCommand<PresetItemViewModel> ApplyPresetCommand { get; }
@@ -196,9 +236,14 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         get => _boardText;
         set
         {
+            if (!_suppressTextureClearOnBoardSet && _activeTexturePreset is not null)
+            {
+                SetActiveTexturePreset(null);
+            }
+
             if (SetProperty(ref _boardText, value))
             {
-                OnPropertyChanged(nameof(BoardSlots));
+                NotifyBoardSlotProperties();
                 Analyze();
             }
         }
@@ -246,17 +291,47 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             if (SetProperty(ref _isEmptyBoardMode, value))
             {
                 OnPropertyChanged(nameof(IsSpecificBoardMode));
+                OnPropertyChanged(nameof(IsExactBoardMode));
+                OnPropertyChanged(nameof(BoardModeBadgeText));
+            }
+        }
+    }
+
+    public bool IsTextureMode
+    {
+        get => _isTextureMode;
+        private set
+        {
+            if (SetProperty(ref _isTextureMode, value))
+            {
+                OnPropertyChanged(nameof(IsExactBoardMode));
+                OnPropertyChanged(nameof(BoardModeBadgeText));
             }
         }
     }
 
     public bool IsSpecificBoardMode => !IsEmptyBoardMode;
+    public bool IsExactBoardMode => !IsEmptyBoardMode && !IsTextureMode;
+
+    public string BoardModeBadgeText =>
+        IsTextureMode
+            ? "Mode Texture de Flop · Range de boards"
+            : (IsEmptyBoardMode ? "Mode Board Vide · Statistiques globales" : "Mode Board Précis · Cartes réelles");
+
+    public string ActiveTextureTitle { get => _activeTextureTitle; private set => SetProperty(ref _activeTextureTitle, value); }
+    public string ActiveTextureExplanation { get => _activeTextureExplanation; private set => SetProperty(ref _activeTextureExplanation, value); }
+    public string ActiveTextureBadge { get => _activeTextureBadge; private set => SetProperty(ref _activeTextureBadge, value); }
+
     public string GlobalFlopHitText { get => _globalFlopHitText; private set => SetProperty(ref _globalFlopHitText, value); }
     public string AverageEquityVsRandomText { get => _averageEquityVsRandomText; private set => SetProperty(ref _averageEquityVsRandomText, value); }
     public string PreflopModeBadge { get => _preflopModeBadge; private set => SetProperty(ref _preflopModeBadge, value); }
 
     public bool HasCategoryFilter => !string.IsNullOrEmpty(_selectedCategoryKey);
+
     public IReadOnlyList<BoardCardSlotViewModel> BoardSlots => BoardCardSlotViewModel.BuildSlots(BoardText);
+    public IReadOnlyList<BoardCardSlotViewModel> FlopSlots => BoardSlots.Take(3).ToArray();
+    public BoardCardSlotViewModel TurnSlot => BoardSlots[3];
+    public BoardCardSlotViewModel RiverSlot => BoardSlots[4];
 
     public GridLength DnaStrongWidth { get => _dnaStrongWidth; private set => SetProperty(ref _dnaStrongWidth, value); }
     public GridLength DnaMediumWidth { get => _dnaMediumWidth; private set => SetProperty(ref _dnaMediumWidth, value); }
@@ -313,29 +388,145 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
     public void DrawRandomBoardStep()
     {
-        Card[] current = [];
-        try { current = Card.ParseCards(BoardText); } catch { current = []; }
-
-        var blocked = GetBlockedCardsForBoard();
-        var next = BoardGenerator.DrawRandomStep(current, blocked);
+        SetActiveTexturePreset(null);
+        Card[] current = ParseBoardSafe();
+        var next = BoardGenerator.DrawRandomStep(current, GetBlockedCardsForBoard());
         BoardText = string.Join(" ", next.Select(c => c.ToString()));
     }
 
-    private void ApplyBoardPreset(BoardPreset? preset)
+    public void DrawRandomFlop()
     {
-        if (preset is null) return;
-        var presetCards = Card.ParseCards(preset.BoardText);
-        var blockedMask = CardMask.FromCards(GetBlockedCardsForBoard());
-        foreach (var c in presetCards)
+        SetActiveTexturePreset(null);
+        var next = BoardGenerator.DrawRandomFlop(GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    public void DrawRandomTurn()
+    {
+        SetActiveTexturePreset(null);
+        var next = BoardGenerator.DrawRandomTurn(ParseBoardSafe(), GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    public void DrawRandomRiver()
+    {
+        SetActiveTexturePreset(null);
+        var next = BoardGenerator.DrawRandomRiver(ParseBoardSafe(), GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    public void DrawFullBoard()
+    {
+        SetActiveTexturePreset(null);
+        var next = BoardGenerator.DrawFullBoard(ParseBoardSafe(), GetBlockedCardsForBoard());
+        BoardText = string.Join(" ", next.Select(c => c.ToString()));
+    }
+
+    public void ClearBoardAndTexture()
+    {
+        SetActiveTexturePreset(null);
+        if (string.IsNullOrEmpty(BoardText))
         {
-            if (blockedMask.Contains(c))
-            {
-                BoardError = $"Texture « {preset.Name} » impossible : {c} est déjà bloquée par la main ou les cartes mortes.";
-                return;
-            }
+            Analyze();
+        }
+        else
+        {
+            BoardText = string.Empty;
+        }
+    }
+
+    private void ApplyBoardPreset(object? parameter)
+    {
+        BoardPreset? preset = parameter switch
+        {
+            BoardTextureChipViewModel chip => chip.Preset,
+            BoardPreset p => p,
+            _ => null
+        };
+        if (preset is null) return;
+
+        // Toggle off if clicking the already active texture
+        if (_activeTexturePreset?.Id == preset.Id)
+        {
+            ClearBoardAndTexture();
+            return;
         }
 
-        BoardText = preset.BoardText;
+        SetActiveTexturePreset(preset);
+        _suppressTextureClearOnBoardSet = true;
+        try
+        {
+            if (!string.IsNullOrEmpty(_boardText))
+            {
+                _boardText = string.Empty;
+                OnPropertyChanged(nameof(BoardText));
+                NotifyBoardSlotProperties();
+            }
+        }
+        finally
+        {
+            _suppressTextureClearOnBoardSet = false;
+        }
+
+        Analyze();
+    }
+
+    private void DrawExampleFromActiveTexture()
+    {
+        if (_activeTexturePreset is null)
+        {
+            DrawRandomFlop();
+            return;
+        }
+
+        var preset = _activeTexturePreset;
+        try
+        {
+            var sample = BoardGenerator.DrawRandomFlopForPreset(preset.Id, GetBlockedCardsForBoard());
+            SetActiveTexturePreset(null);
+            BoardText = string.Join(" ", sample.Select(c => c.ToString()));
+        }
+        catch (Exception ex)
+        {
+            BoardError = ex.Message;
+        }
+    }
+
+    private void SetActiveTexturePreset(BoardPreset? preset)
+    {
+        _activeTexturePreset = preset;
+        _lastTextureResult = null;
+        foreach (var chip in BoardPresets)
+        {
+            chip.IsSelected = preset is not null && chip.Id == preset.Id;
+        }
+
+        if (preset is null)
+        {
+            IsTextureMode = false;
+            ActiveTextureTitle = string.Empty;
+            ActiveTextureExplanation = string.Empty;
+            ActiveTextureBadge = string.Empty;
+        }
+        else
+        {
+            IsTextureMode = true;
+            ActiveTextureTitle = $"Texture active : {preset.Name}";
+            ActiveTextureExplanation = $"{preset.DetailedExplanation} ({preset.ExamplesText})";
+        }
+    }
+
+    private Card[] ParseBoardSafe()
+    {
+        try { return Card.ParseCards(BoardText); } catch { return []; }
+    }
+
+    private void NotifyBoardSlotProperties()
+    {
+        OnPropertyChanged(nameof(BoardSlots));
+        OnPropertyChanged(nameof(FlopSlots));
+        OnPropertyChanged(nameof(TurnSlot));
+        OnPropertyChanged(nameof(RiverSlot));
     }
 
     private Card[] GetBlockedCardsForBoard()
@@ -362,7 +553,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
         else
         {
-            BoardText = string.Empty;
+            ClearBoardAndTexture();
         }
     }
 
@@ -427,7 +618,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         if (_baseParsedRange.IsEmpty)
         {
-            IsEmptyBoardMode = board.Length == 0;
+            IsEmptyBoardMode = board.Length == 0 && _activeTexturePreset is null;
             CardRemovalBadge = "0 → 0 combos";
             if (!_suppressMatrixSync)
             {
@@ -437,10 +628,33 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             return;
         }
 
+        // CASE T: TEXTURE RANGE MODE (Aggregated across all matching flops)
+        if (_activeTexturePreset is not null)
+        {
+            IsEmptyBoardMode = false;
+            IsTextureMode = true;
+
+            var texResult = BoardTextureAnalyzer.Analyze(_baseParsedRange, _activeTexturePreset, dead);
+            _lastTextureResult = texResult;
+            _filteredRange = _baseParsedRange.ApplyCardRemoval(CardMask.FromCards(dead));
+
+            ActiveTextureBadge = $"{texResult.ValidFlopsEvaluated:N0} flops analysés";
+            CardRemovalBadge = $"Moy. {texResult.AverageAvailableCombos:0.#} / {texResult.OriginalCombos:N0} combos (-{PercentageFormatter.Format(texResult.AverageBlockedPercentage)})";
+
+            UpdateRangeDna(texResult.RangeDna);
+            PopulateCategoryCollections(texResult.MadeHands, texResult.Draws);
+            UpdateMatrixDisplay();
+
+            StatusText = $"Flop-E (Texture {_activeTexturePreset.Name}) · moyenne sur {texResult.ValidFlopsEvaluated:N0} flops · {_filteredRange.Count:N0} combos actifs.";
+            return;
+        }
+
         // CASE A: EMPTY BOARD -> Global Flop Hit + River Projections + Average Equity
         if (board.Length == 0)
         {
             IsEmptyBoardMode = true;
+            IsTextureMode = false;
+            _lastTextureResult = null;
             _selectedCategoryKey = null;
             OnPropertyChanged(nameof(HasCategoryFilter));
 
@@ -451,8 +665,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 ? $"{preflop.OriginalCombos:N0} → {preflop.AvailableCombos:N0} combos (dead cards)"
                 : $"{preflop.AvailableCombos:N0} combos actifs (paquet de {52 - dead.Length} cartes)";
 
-            GlobalFlopHitText = $"{preflop.GlobalFlopHitPct:0.1}%";
-            AverageEquityVsRandomText = $"{preflop.AverageShowdownEquityVsRandomPct:0.1}%";
+            GlobalFlopHitText = PercentageFormatter.Format(preflop.GlobalFlopHitPct);
+            AverageEquityVsRandomText = PercentageFormatter.Format(preflop.AverageShowdownEquityVsRandomPct);
             PreflopModeBadge = preflop.IsExactFlop
                 ? $"Calcul exact ({(preflop.AvailableCombos == 1 ? "19 600" : $"{preflop.AvailableCombos} × C(50,3)")} flops · bloqueurs inclus)"
                 : "Simulation statistique pondérée (bloqueurs inclus)";
@@ -473,6 +687,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         if (board.Length is < 3 or > 5)
         {
             IsEmptyBoardMode = false;
+            IsTextureMode = false;
             BoardError = "Entrez 0 carte (analyse statistique globale) ou 3, 4, 5 cartes (Flop / Turn / River).";
             MadeHands.Clear();
             Draws.Clear();
@@ -483,17 +698,29 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         // CASE B: SPECIFIC BOARD (3, 4, or 5 cards)
         IsEmptyBoardMode = false;
+        IsTextureMode = false;
+        _lastTextureResult = null;
         var result = PostflopAnalyzer.Analyze(_baseParsedRange, board, dead);
         _filteredRange = _baseParsedRange.ApplyCardRemoval(CardMask.FromCards(board) | CardMask.FromCards(dead));
 
         CardRemovalBadge = result.BlockedCombos > 0
-            ? $"{result.OriginalCombos:N0} → {result.AvailableCombos:N0} combos (-{result.BlockedCombos} bloqués · -{result.BlockedPercentage:0.1}%)"
+            ? $"{result.OriginalCombos:N0} → {result.AvailableCombos:N0} combos (-{result.BlockedCombos} bloqués · -{PercentageFormatter.Format(result.BlockedPercentage)})"
             : $"{result.AvailableCombos:N0} → {result.AvailableCombos:N0} combos (0 bloqué)";
 
         UpdateRangeDna(result.RangeDna);
+        PopulateCategoryCollections(result.MadeHands, result.Draws);
 
+        UpdateMatrixDisplay();
+        string street = board.Length switch { 3 => "Flop", 4 => "Turn", _ => "River" };
+        StatusText = $"Flop-E ({street}) · {result.AvailableCombos:N0} combos actifs (poids {result.AvailableWeight:0.#}) après Card Removal.";
+    }
+
+    private void PopulateCategoryCollections(
+        IReadOnlyList<PostflopCategoryResult> madeHands,
+        IReadOnlyList<PostflopCategoryResult> draws)
+    {
         MadeHands.Clear();
-        foreach (var item in result.MadeHands)
+        foreach (var item in madeHands)
         {
             MadeHands.Add(new PostflopCategoryViewModel(item)
             {
@@ -502,17 +729,13 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
 
         Draws.Clear();
-        foreach (var item in result.Draws)
+        foreach (var item in draws)
         {
             Draws.Add(new PostflopCategoryViewModel(item)
             {
                 IsSelected = string.Equals(_selectedCategoryKey, item.Key, StringComparison.Ordinal)
             });
         }
-
-        UpdateMatrixDisplay();
-        string street = board.Length switch { 3 => "Flop", 4 => "Turn", _ => "River" };
-        StatusText = $"Flop-E ({street}) · {result.AvailableCombos:N0} combos actifs (poids {result.AvailableWeight:0.#}) après Card Removal.";
     }
 
     private void OnMatrixEditedByUser(string newRangeText)
@@ -543,11 +766,20 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 return;
             }
 
-            var subset = HandRange.FromCombos(match.Model.MatchingCombos.Select(c =>
+            HandRange subset;
+            if (IsTextureMode && _lastTextureResult is not null &&
+                _lastTextureResult.CategoryOverlays.TryGetValue(_selectedCategoryKey, out var weightedCombos))
             {
-                double w = _filteredRange.GetWeight(c);
-                return new WeightedCombo(c, w > 0 ? w : 1.0);
-            }));
+                subset = HandRange.FromCombos(weightedCombos);
+            }
+            else
+            {
+                subset = HandRange.FromCombos(match.Model.MatchingCombos.Select(c =>
+                {
+                    double w = _filteredRange.GetWeight(c);
+                    return new WeightedCombo(c, w > 0 ? w : 1.0);
+                }));
+            }
 
             MatrixController.DisplayFilteredOverlay(subset, $"Filtre : {match.Label} ({match.PercentageText})");
             return;
@@ -557,9 +789,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         {
             string title = IsExactHandMode && _exactCards.Length == 2
                 ? $"Main exacte ({_exactCards[0]}{_exactCards[1]})"
-                : (IsEmptyBoardMode ? "Matrice 13×13 (éditable en direct)" : "Matrice 13×13 (après Card Removal)");
+                : (IsTextureMode && _activeTexturePreset is not null
+                    ? $"Matrice 13×13 (Texture : {_activeTexturePreset.Name})"
+                    : (IsEmptyBoardMode ? "Matrice 13×13 (éditable en direct)" : "Matrice 13×13 (après Card Removal)"));
 
-            // Display filtered range visually, keeping full text in _rangeText
             MatrixController.DisplayEditableRange(_filteredRange, _rangeText, title, recordHistory: false);
         }
     }
@@ -571,10 +804,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         DnaDrawsWidth = new GridLength(Math.Max(dna.PureDrawsPct, 0.001), GridUnitType.Star);
         DnaAirWidth = new GridLength(Math.Max(dna.AirPct, 0.001), GridUnitType.Star);
 
-        DnaStrongLabel = $"Mains fortes / Nuts : {dna.StrongHandsPct:0.1}%";
-        DnaMediumLabel = $"Mains moyennes : {dna.MediumHandsPct:0.1}%";
-        DnaDrawsLabel = $"Tirages purs : {dna.PureDrawsPct:0.1}%";
-        DnaAirLabel = $"Air / Hauteur : {dna.AirPct:0.1}%";
+        DnaStrongLabel = $"Mains fortes / Nuts : {PercentageFormatter.Format(dna.StrongHandsPct)}";
+        DnaMediumLabel = $"Mains moyennes : {PercentageFormatter.Format(dna.MediumHandsPct)}";
+        DnaDrawsLabel = $"Tirages purs : {PercentageFormatter.Format(dna.PureDrawsPct)}";
+        DnaAirLabel = $"Air / Hauteur : {PercentageFormatter.Format(dna.AirPct)}";
     }
 
     private void ToggleCategoryFilter(PostflopCategoryViewModel? item)

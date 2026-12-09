@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Combos;
 using PokEV.Engine.Evaluation;
@@ -8,7 +9,8 @@ namespace PokEV.Desktop.ViewModels;
 
 /// <summary>
 /// Interactive 13x13 matrix controller supporting real-time click/drag painting,
-/// Ctrl+↖ slice preview, 0%-100% preflop strength slider, and Ctrl+Z / Ctrl+Y undo/redo history.
+/// Ctrl+Arrow slice preview, dual-handle 0%-100% strength interval,
+/// Shift+Wheel weight adjustment, Shift+Drag weight copy, and Undo/Redo history.
 /// </summary>
 public sealed class InteractiveMatrixViewModel : ObservableObject
 {
@@ -17,6 +19,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
     private Action<string>? _onRangeEdited;
     private HandRange _currentRange = HandRange.Empty;
+    private HandRange _editableBaseRange = HandRange.Empty;
     private string _currentRangeText = string.Empty;
     private string _title = "Matrice 13×13";
     private string _summaryText = "0 combos (0.000 %)";
@@ -24,12 +27,17 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private string _suitedStat = "0 (0.000 %)";
     private string _offsuitStat = "0 (0.000 %)";
     private double _brushWeightPercent = 100.0;
-    private double _strengthPercent;
+    private double _strengthMinPercent;
+    private double _strengthMaxPercent = 20.0;
     private double _dragPaintWeight = 1.0;
     private string? _pendingUndoSnapshot;
     private MatrixCellViewModel? _lastWheelUndoCell;
+    private MatrixCellViewModel? _shiftCopyAnchor;
+    private double _shiftCopyWeight;
     private bool _suppressSliderCallback;
     private bool _isReadOnlyOverlay;
+    private bool _isFilterPaintMode;
+    private Action<MatrixCellViewModel, bool, bool>? _onFilterPaint;
 
     public InteractiveMatrixViewModel()
     {
@@ -52,8 +60,13 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         UndoCommand = new RelayCommand(Undo, () => CanUndo);
         RedoCommand = new RelayCommand(Redo, () => CanRedo);
         SelectAllCommand = new RelayCommand(SelectAll);
+        AddPocketPairsCommand = new RelayCommand(AddPocketPairs);
+        AddBroadwayCommand = new RelayCommand(AddBroadway);
+        AddSuitedCommand = new RelayCommand(AddSuited);
         ClearCommand = new RelayCommand(ClearAll);
     }
+
+    public event Action<MatrixCellViewModel?>? HoveredCellChanged;
 
     public ObservableCollection<MatrixCellViewModel> Cells { get; }
 
@@ -61,6 +74,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
     public RelayCommand SelectAllCommand { get; }
+    public RelayCommand AddPocketPairsCommand { get; }
+    public RelayCommand AddBroadwayCommand { get; }
+    public RelayCommand AddSuitedCommand { get; }
     public RelayCommand ClearCommand { get; }
 
     public bool CanUndo => !IsReadOnlyOverlay && _undoStack.Count > 0;
@@ -76,6 +92,30 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
                 OnPropertyChanged(nameof(CanEdit));
                 OnPropertyChanged(nameof(CanUndo));
                 OnPropertyChanged(nameof(CanRedo));
+            }
+        }
+    }
+
+    public bool IsFilterPaintMode
+    {
+        get => _isFilterPaintMode;
+        set
+        {
+            if (SetProperty(ref _isFilterPaintMode, value))
+            {
+                OnPropertyChanged(nameof(IsRangeEditMode));
+            }
+        }
+    }
+
+    public bool IsRangeEditMode
+    {
+        get => !IsFilterPaintMode;
+        set
+        {
+            if (value == IsFilterPaintMode)
+            {
+                IsFilterPaintMode = !value;
             }
         }
     }
@@ -118,24 +158,54 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         set => SetProperty(ref _brushWeightPercent, Math.Clamp(value, 0.0, 100.0));
     }
 
-    public double StrengthPercent
+    public double StrengthMinPercent
     {
-        get => _strengthPercent;
+        get => _strengthMinPercent;
         set
         {
-            double clamped = Math.Clamp(Math.Round(value, 1), 0.0, 100.0);
-            if (SetProperty(ref _strengthPercent, clamped) && !_suppressSliderCallback && !IsReadOnlyOverlay)
+            double clamped = Math.Clamp(Math.Round(value, 1), 0.0, StrengthMaxPercent);
+            if (SetProperty(ref _strengthMinPercent, clamped) && !_suppressSliderCallback && !IsReadOnlyOverlay)
             {
-                ApplyStrengthSlider(clamped);
+                ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
             }
         }
     }
 
-    public string SliderSummaryText => $"{PercentageFormatter.Format(StrengthPercent)} · {_currentRange.Count:N0} combos";
+    public double StrengthMaxPercent
+    {
+        get => _strengthMaxPercent;
+        set
+        {
+            double clamped = Math.Clamp(Math.Round(value, 1), StrengthMinPercent, 100.0);
+            if (SetProperty(ref _strengthMaxPercent, clamped) && !_suppressSliderCallback && !IsReadOnlyOverlay)
+            {
+                ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
+            }
+        }
+    }
+
+    public string SliderSummaryText =>
+        $"{PercentageFormatter.Format(StrengthMinPercent, spaceBeforePercent: false)}–{PercentageFormatter.Format(StrengthMaxPercent, spaceBeforePercent: false)} · {_currentRange.Count:N0} c.";
 
     public void AttachEditorTarget(Action<string>? onRangeEdited)
     {
         _onRangeEdited = onRangeEdited;
+    }
+
+    public void AttachFilterPaintTarget(Action<MatrixCellViewModel, bool, bool>? onFilterPaint)
+    {
+        _onFilterPaint = onFilterPaint;
+    }
+
+    public void SetInitialStrengthInterval(double minPercent, double maxPercent)
+    {
+        _suppressSliderCallback = true;
+        _strengthMinPercent = Math.Clamp(Math.Round(minPercent, 1), 0.0, 100.0);
+        _strengthMaxPercent = Math.Clamp(Math.Round(maxPercent, 1), _strengthMinPercent, 100.0);
+        OnPropertyChanged(nameof(StrengthMinPercent));
+        OnPropertyChanged(nameof(StrengthMaxPercent));
+        OnPropertyChanged(nameof(SliderSummaryText));
+        _suppressSliderCallback = false;
     }
 
     public void ResetHistory(string initialRangeText)
@@ -148,7 +218,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         NotifyHistoryChanged();
     }
 
-    public void DisplayEditableRange(HandRange range, string rangeText, string title, bool recordHistory = false)
+    public void DisplayEditableRange(HandRange range, string rangeText, string title, bool recordHistory = false, bool syncSlider = true)
     {
         if (recordHistory && !string.Equals(_currentRangeText, rangeText, StringComparison.Ordinal))
         {
@@ -158,13 +228,106 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         IsReadOnlyOverlay = false;
         _lastWheelUndoCell = null;
         _currentRangeText = rangeText;
-        UpdateVisualCells(range, title, syncSlider: true);
+        _editableBaseRange = RangeParser.TryParse(rangeText, out var parsed) && parsed is not null ? parsed : range;
+        UpdateVisualCells(range, title, syncSlider);
     }
 
     public void DisplayFilteredOverlay(HandRange subset, string title)
     {
         IsReadOnlyOverlay = true;
         UpdateVisualCells(subset, title, syncSlider: false);
+    }
+
+    public void DisplayFilterColors(
+        HandRange inputRange,
+        HandRange editableBaseRange,
+        string baseRangeText,
+        IReadOnlyDictionary<short, int> comboToFilterIndex,
+        IReadOnlyList<Color> filterColors,
+        string title,
+        bool allowFilterPainting = true)
+    {
+        IsReadOnlyOverlay = !allowFilterPainting;
+        _currentRange = inputRange;
+        _editableBaseRange = editableBaseRange;
+        _currentRangeText = baseRangeText;
+        Title = title;
+
+        double pct = PercentageFormatter.ClampPercent(inputRange.TotalWeight / Combo.TotalCombos * 100.0);
+        SummaryText = $"{inputRange.Count:N0} combos · {PercentageFormatter.Format(pct)}";
+
+        int pCount = 0, sCount = 0, oCount = 0;
+        double pW = 0, sW = 0, oW = 0;
+        foreach (var wc in inputRange.CombosSpan)
+        {
+            if (wc.Combo.IsPair) { pCount++; pW += wc.Weight; }
+            else if (wc.Combo.IsSuited) { sCount++; sW += wc.Weight; }
+            else { oCount++; oW += wc.Weight; }
+        }
+
+        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
+        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
+        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
+
+        // Group cell combos to determine dominant color or dimmed gray
+        var cellComboCounts = new Dictionary<(int Row, int Col), int[]>();
+        foreach (var wc in inputRange.CombosSpan)
+        {
+            var coords = HandMatrix.GetCellCoordinates(wc.Combo);
+            if (!cellComboCounts.TryGetValue(coords, out var counts))
+            {
+                counts = new int[filterColors.Count];
+                cellComboCounts[coords] = counts;
+            }
+
+            if (comboToFilterIndex.TryGetValue(wc.Combo.Id, out int fIdx) && (uint)fIdx < (uint)filterColors.Count)
+            {
+                counts[fIdx]++;
+            }
+        }
+
+        var matrix = HandMatrix.FromRange(inputRange);
+        for (int r = 0; r < HandMatrix.Size; r++)
+        {
+            for (int c = 0; c < HandMatrix.Size; c++)
+            {
+                var cell = matrix[r, c];
+                Color? overrideColor = null;
+                bool isDimmedGray = false;
+
+                if (cell.IsSelected && cellComboCounts.TryGetValue((r, c), out var counts))
+                {
+                    int bestIdx = -1;
+                    int bestCount = 0;
+                    for (int i = 0; i < counts.Length; i++)
+                    {
+                        if (counts[i] > bestCount)
+                        {
+                            bestCount = counts[i];
+                            bestIdx = i;
+                        }
+                    }
+
+                    if (bestIdx >= 0)
+                    {
+                        overrideColor = filterColors[bestIdx];
+                    }
+                    else
+                    {
+                        isDimmedGray = true;
+                    }
+                }
+
+                Cells[r * HandMatrix.Size + c].UpdateFromCell(cell, overrideColor, isDimmedGray, isFilterMode: true);
+            }
+        }
+
+        OnPropertyChanged(nameof(SliderSummaryText));
+    }
+
+    public void NotifyHoveredCell(MatrixCellViewModel? cell)
+    {
+        HoveredCellChanged?.Invoke(cell);
     }
 
     public void BeginSliderGesture()
@@ -185,7 +348,13 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
     public void BeginCellPaint(MatrixCellViewModel cell, bool erase)
     {
-        if (IsReadOnlyOverlay) return;
+        if (IsReadOnlyOverlay || cell.IsOutOfRangeFilterDisabled) return;
+
+        if (IsFilterPaintMode && _onFilterPaint is not null)
+        {
+            _onFilterPaint(cell, erase, true);
+            return;
+        }
 
         _lastWheelUndoCell = null;
         _pendingUndoSnapshot = _currentRangeText;
@@ -205,7 +374,14 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
     public void ContinueCellPaint(MatrixCellViewModel cell)
     {
-        if (IsReadOnlyOverlay) return;
+        if (IsReadOnlyOverlay || cell.IsOutOfRangeFilterDisabled) return;
+
+        if (IsFilterPaintMode && _onFilterPaint is not null)
+        {
+            _onFilterPaint(cell, false, false);
+            return;
+        }
+
         ApplyPaintToCell(cell);
     }
 
@@ -226,13 +402,84 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         _lastWheelUndoCell = null;
         PushUndo(_currentRangeText);
         double weight = BrushWeightPercent > 0 ? BrushWeightPercent / 100.0 : 1.0;
-        var updated = HandMatrix.SelectPlusRange(_currentRange, cell.Row, cell.Col, weight);
+        var updated = HandMatrix.SelectPlusRange(_editableBaseRange, cell.Row, cell.Col, weight);
         CommitUpdatedRange(updated);
+    }
+
+    public void BeginShiftWeightCopy(MatrixCellViewModel anchor)
+    {
+        if (IsReadOnlyOverlay) return;
+
+        _shiftCopyAnchor = anchor;
+        _shiftCopyWeight = anchor.IsSelected ? Math.Clamp(Math.Round(anchor.AverageWeight, 4), 0.0, 1.0) : 0.0;
+        UpdateShiftWeightCopy(anchor);
+    }
+
+    public void UpdateShiftWeightCopy(MatrixCellViewModel? target)
+    {
+        if (_shiftCopyAnchor is null || target is null)
+        {
+            ClearShiftCopyHighlight();
+            return;
+        }
+
+        var interval = HandMatrix.GetIntervalCells(
+            _shiftCopyAnchor.Row, _shiftCopyAnchor.Col,
+            target.Row, target.Col);
+
+        var set = new HashSet<(int, int)>(interval);
+        foreach (var cell in Cells)
+        {
+            bool hit = set.Contains((cell.Row, cell.Col));
+            if (cell.IsShiftCopyHighlighted != hit)
+            {
+                cell.IsShiftCopyHighlighted = hit;
+            }
+        }
+    }
+
+    public void CommitShiftWeightCopy(MatrixCellViewModel? target)
+    {
+        if (_shiftCopyAnchor is null || IsReadOnlyOverlay)
+        {
+            CancelShiftWeightCopy();
+            return;
+        }
+
+        var end = target ?? _shiftCopyAnchor;
+        var interval = HandMatrix.GetIntervalCells(
+            _shiftCopyAnchor.Row, _shiftCopyAnchor.Col,
+            end.Row, end.Col);
+
+        _lastWheelUndoCell = null;
+        PushUndo(_currentRangeText);
+        var updated = HandMatrix.SetCellsWeight(_editableBaseRange, interval, _shiftCopyWeight);
+
+        ClearShiftCopyHighlight();
+        _shiftCopyAnchor = null;
+        CommitUpdatedRange(updated);
+    }
+
+    public void CancelShiftWeightCopy()
+    {
+        ClearShiftCopyHighlight();
+        _shiftCopyAnchor = null;
+    }
+
+    private void ClearShiftCopyHighlight()
+    {
+        foreach (var cell in Cells)
+        {
+            if (cell.IsShiftCopyHighlighted)
+            {
+                cell.IsShiftCopyHighlighted = false;
+            }
+        }
     }
 
     public void AdjustCellWeightByStep(MatrixCellViewModel cell, int stepDelta)
     {
-        if (IsReadOnlyOverlay || stepDelta == 0) return;
+        if (IsReadOnlyOverlay || IsFilterPaintMode || cell.IsOutOfRangeFilterDisabled || stepDelta == 0) return;
 
         if (!ReferenceEquals(_lastWheelUndoCell, cell))
         {
@@ -241,15 +488,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         }
 
         double current = cell.IsSelected ? cell.AverageWeight : 0.0;
-        int nextStep;
-        if (stepDelta > 0)
-        {
-            nextStep = (int)Math.Floor(current * 10.0 + 1e-6) + stepDelta;
-        }
-        else
-        {
-            nextStep = (int)Math.Ceiling(current * 10.0 - 1e-6) + stepDelta;
-        }
+        int nextStep = stepDelta > 0
+            ? (int)Math.Floor(current * 10.0 + 1e-6) + stepDelta
+            : (int)Math.Ceiling(current * 10.0 - 1e-6) + stepDelta;
 
         double nextWeight = Math.Clamp(nextStep, 0, 10) / 10.0;
         if (Math.Abs(nextWeight - current) < 1e-6 && ((stepDelta > 0 && current >= 1.0 - 1e-6) || (stepDelta < 0 && current <= 1e-6)))
@@ -257,7 +498,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             return;
         }
 
-        var updated = HandMatrix.SetCellWeight(_currentRange, cell.Row, cell.Col, nextWeight);
+        var updated = HandMatrix.SetCellWeight(_editableBaseRange, cell.Row, cell.Col, nextWeight);
         CommitUpdatedRange(updated);
     }
 
@@ -327,6 +568,30 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         CommitUpdatedRange(HandRange.All);
     }
 
+    private void AddPocketPairs()
+    {
+        if (IsReadOnlyOverlay) return;
+        _lastWheelUndoCell = null;
+        PushUndo(_currentRangeText);
+        CommitUpdatedRange(HandMatrix.AddPocketPairs(_editableBaseRange));
+    }
+
+    private void AddBroadway()
+    {
+        if (IsReadOnlyOverlay) return;
+        _lastWheelUndoCell = null;
+        PushUndo(_currentRangeText);
+        CommitUpdatedRange(HandMatrix.AddBroadway(_editableBaseRange));
+    }
+
+    private void AddSuited()
+    {
+        if (IsReadOnlyOverlay) return;
+        _lastWheelUndoCell = null;
+        PushUndo(_currentRangeText);
+        CommitUpdatedRange(HandMatrix.AddSuited(_editableBaseRange));
+    }
+
     private void ClearAll()
     {
         if (IsReadOnlyOverlay) return;
@@ -335,16 +600,16 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         CommitUpdatedRange(HandRange.Empty);
     }
 
-    private void ApplyStrengthSlider(double percent)
+    private void ApplyStrengthInterval(double minPercent, double maxPercent)
     {
         _lastWheelUndoCell = null;
         if (_pendingUndoSnapshot is null)
         {
-            // Direct single-click jump on slider track without DragStarted
             PushUndo(_currentRangeText);
         }
 
-        var updated = PreflopHandRanking.GetTopPercentageRange(percent);
+        var updated = PreflopHandRanking.GetPercentageIntervalRange(minPercent, maxPercent);
+        _editableBaseRange = updated;
         _currentRange = updated;
         string formatted = HandMatrix.FormatCompact(updated);
         _currentRangeText = formatted;
@@ -354,12 +619,13 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
     private void ApplyPaintToCell(MatrixCellViewModel cell)
     {
-        var updated = HandMatrix.SetCellWeight(_currentRange, cell.Row, cell.Col, _dragPaintWeight);
+        var updated = HandMatrix.SetCellWeight(_editableBaseRange, cell.Row, cell.Col, _dragPaintWeight);
         CommitUpdatedRange(updated);
     }
 
     private void CommitUpdatedRange(HandRange updated)
     {
+        _editableBaseRange = updated;
         string formatted = HandMatrix.FormatCompact(updated);
         _currentRangeText = formatted;
         UpdateVisualCells(updated, Title, syncSlider: true);
@@ -407,8 +673,10 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         if (syncSlider)
         {
             _suppressSliderCallback = true;
-            _strengthPercent = Math.Round(pct, 1);
-            OnPropertyChanged(nameof(StrengthPercent));
+            _strengthMinPercent = 0.0;
+            _strengthMaxPercent = Math.Round(pct, 1);
+            OnPropertyChanged(nameof(StrengthMinPercent));
+            OnPropertyChanged(nameof(StrengthMaxPercent));
             _suppressSliderCallback = false;
         }
 

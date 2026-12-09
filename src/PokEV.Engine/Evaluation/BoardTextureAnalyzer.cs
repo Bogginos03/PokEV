@@ -1,3 +1,4 @@
+using System.Numerics;
 using PokEV.Engine.Cards;
 using PokEV.Engine.Combos;
 
@@ -266,6 +267,122 @@ public static class BoardTextureAnalyzer
             MadeHands: madeResults,
             Draws: drawResults,
             CategoryOverlays: overlays);
+    }
+
+    public static IReadOnlyList<PreflopStatItem> AnalyzeRiverProjections(
+        HandRange range,
+        BoardPreset preset,
+        IReadOnlyList<Card>? deadCards = null,
+        int samples = 25_000,
+        ulong seed = 0x517CC1B727220A95UL)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(preset);
+
+        var deadMask = deadCards is { Count: > 0 } ? CardMask.FromCards(deadCards) : CardMask.Empty;
+        var filtered = range.ApplyCardRemoval(deadMask);
+        var allFlops = PresetBoards.GetMatchingFlops(preset.Id);
+
+        ulong deadBits = deadMask.Bits;
+        var validFlops = new List<FlopTriplet>(allFlops.Count);
+        for (int i = 0; i < allFlops.Count; i++)
+        {
+            if ((allFlops[i].Mask & deadBits) == 0)
+            {
+                validFlops.Add(allFlops[i]);
+            }
+        }
+
+        if (filtered.IsEmpty || validFlops.Count == 0)
+        {
+            return PostflopAnalyzer.BuildRiverProjectionItems(0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0);
+        }
+
+        var combos = filtered.CombosSpan.ToArray();
+        var cumWeights = new double[combos.Length];
+        double totalWeightSum = 0.0;
+        for (int i = 0; i < combos.Length; i++)
+        {
+            totalWeightSum += combos[i].Weight;
+            cumWeights[i] = totalWeightSum;
+        }
+
+        int[] availDeck = new int[Card.DeckSize];
+        int baseLen = 0;
+        ulong availBase = (~deadBits) & CardMask.AllCardsBits;
+        while (availBase != 0)
+        {
+            int idx = BitOperations.TrailingZeroCount(availBase);
+            availDeck[baseLen++] = idx;
+            availBase &= availBase - 1;
+        }
+
+        int workerCount = Math.Min(Environment.ProcessorCount, samples);
+        double totalW = 0, one = 0, top = 0, two = 0, trips = 0, str = 0, fl = 0, full = 0, quads = 0, sf = 0;
+        object mergeLock = new();
+
+        Parallel.For(0, workerCount, wIdx =>
+        {
+            int start = (int)((long)wIdx * samples / workerCount);
+            int end = (int)((long)(wIdx + 1) * samples / workerCount);
+            int count = end - start;
+            if (count <= 0) return;
+
+            var rng = new Random(HashCode.Combine(seed, wIdx));
+            double lTot = 0, lOne = 0, lTop = 0, lTwo = 0, lTrips = 0, lStr = 0, lFl = 0, lFull = 0, lQuads = 0, lSf = 0;
+
+            for (int s = 0; s < count; s++)
+            {
+                FlopTriplet flop;
+                Combo combo;
+                int attempts = 0;
+                while (true)
+                {
+                    flop = validFlops[rng.Next(validFlops.Count)];
+                    double target = rng.NextDouble() * totalWeightSum;
+                    int idx = Array.BinarySearch(cumWeights, target);
+                    if (idx < 0) idx = ~idx;
+                    if (idx >= combos.Length) idx = combos.Length - 1;
+                    combo = combos[idx].Combo;
+                    if ((combo.RawMask & flop.Mask) == 0 || ++attempts >= 32)
+                    {
+                        break;
+                    }
+                }
+
+                if ((combo.RawMask & flop.Mask) != 0) continue;
+
+                ulong forbidden = combo.RawMask | flop.Mask;
+                int c3;
+                do { c3 = availDeck[rng.Next(baseLen)]; } while ((forbidden & (1UL << c3)) != 0);
+                forbidden |= 1UL << c3;
+
+                int c4;
+                do { c4 = availDeck[rng.Next(baseLen)]; } while ((forbidden & (1UL << c4)) != 0);
+
+                int topRank = Math.Max(
+                    Math.Max(flop.C0 >> 2, Math.Max(flop.C1 >> 2, flop.C2 >> 2)),
+                    Math.Max(c3 >> 2, c4 >> 2));
+
+                PostflopAnalyzer.AccumulateRiverSample(
+                    combo,
+                    flop.Mask | (1UL << c3) | (1UL << c4),
+                    topRank,
+                    1.0,
+                    ref lTot, ref lOne, ref lTop, ref lTwo, ref lTrips, ref lStr, ref lFl, ref lFull, ref lQuads, ref lSf);
+            }
+
+            lock (mergeLock)
+            {
+                totalW += lTot;
+                one += lOne; top += lTop; two += lTwo; trips += lTrips;
+                str += lStr; fl += lFl; full += lFull; quads += lQuads; sf += lSf;
+            }
+        });
+
+        double Pct(double v) => totalW > 0 ? v / totalW * 100.0 : 0.0;
+        return PostflopAnalyzer.BuildRiverProjectionItems(
+            Pct(one), Pct(top), Pct(two), Pct(trips), Pct(str), Pct(fl), Pct(full), Pct(quads), Pct(sf), filtered.TotalWeight);
     }
 
     private static (List<Combo> Matching, WeightedCombo[] Overlay) BuildCategoryCombos(

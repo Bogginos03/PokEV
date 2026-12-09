@@ -82,6 +82,35 @@ public static class PreflopHandRanking
     }
 
     /// <summary>
+    /// Selects starting hands falling inside the preflop strength interval [minPercentage, maxPercentage]
+    /// (e.g., 5% to 20% removes the top ~5% strongest hands and keeps the 5%–20% band).
+    /// </summary>
+    public static HandRange GetPercentageIntervalRange(double minPercentage, double maxPercentage)
+    {
+        double min = double.IsNaN(minPercentage) ? 0.0 : Math.Clamp(minPercentage, 0.0, 100.0);
+        double max = double.IsNaN(maxPercentage) ? 0.0 : Math.Clamp(maxPercentage, 0.0, 100.0);
+
+        if (max <= 0.0 || max <= min)
+        {
+            return HandRange.Empty;
+        }
+
+        var upper = GetTopPercentageRange(max);
+        if (min <= 0.0)
+        {
+            return upper;
+        }
+
+        var excludedLower = GetTopPercentageRange(min);
+        if (excludedLower.IsEmpty)
+        {
+            return upper;
+        }
+
+        return upper.Filter(wc => !excludedLower.Contains(wc.Combo));
+    }
+
+    /// <summary>
     /// Estimates the closest preflop percentage (0..100) corresponding to the range's combo count.
     /// </summary>
     public static double EstimatePercentage(HandRange range)

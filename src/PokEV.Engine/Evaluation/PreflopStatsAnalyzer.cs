@@ -13,10 +13,11 @@ public sealed record PreflopStatItem(
     string Label,
     string Tooltip,
     string AccentColorHex,
-    double Percentage);
+    double Percentage,
+    double WeightedCombos = 0.0);
 
 /// <summary>
-/// Result of Flop-E Case A (empty board): global flop hit frequencies,
+/// Result of Flop-E Case A (empty board): Flopzilla-style flop made hands &amp; draws,
 /// river improvement projections, and average showdown equity vs random.
 /// </summary>
 public sealed record PreflopStatsResult(
@@ -27,7 +28,10 @@ public sealed record PreflopStatsResult(
     double GlobalFlopHitPct,
     double AverageShowdownEquityVsRandomPct,
     IReadOnlyList<PreflopStatItem> FlopFrequencies,
-    IReadOnlyList<PreflopStatItem> RiverProjections);
+    IReadOnlyList<PreflopStatItem> RiverProjections,
+    IReadOnlyList<PostflopCategoryResult> FlopMadeHands,
+    IReadOnlyList<PostflopCategoryResult> FlopDraws,
+    RangeDnaSummary RangeDna);
 
 /// <summary>
 /// Computes preflop statistical hit frequencies on unknown flops (with strict card-removal blockers)
@@ -87,13 +91,38 @@ public static class PreflopStatsAnalyzer
 
         var riverItems = new List<PreflopStatItem>
         {
-            new("river_one_pair_plus", "Paire ou mieux (River)", "Probabilité d'avoir au moins une paire à l'abattage (7 cartes).", "#0284C7", riverMetrics.OnePairPlusPct),
-            new("river_top_pair_plus", "Top Paire+ (River)", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", riverMetrics.TopPairPlusPct),
-            new("river_two_pair_plus", "Double Paire / Brelan+ (River)", "Probabilité de faire Double Paire, Brelan, Quinte, Couleur ou mieux.", "#9333EA", riverMetrics.TwoPairPlusPct),
-            new("river_straight", "Quinte+ (River)", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", riverMetrics.StraightPlusPct),
-            new("river_flush", "Couleur+ (River)", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#0D9488", riverMetrics.FlushPlusPct),
-            new("river_full_plus", "Full / Carré+ (River)", "Probabilité de toucher Full House, Carré ou Quinte Flush.", "#DB2777", riverMetrics.FullPlusPct)
+            new("river_straight_flush", "Quinte Flush (River)", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", riverMetrics.StraightFlushPct, riverMetrics.StraightFlushPct / 100.0 * filtered.TotalWeight),
+            new("river_quads_plus", "Carré+ (River)", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", riverMetrics.QuadsPlusPct, riverMetrics.QuadsPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_full_plus", "Full / Carré+ (River)", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", riverMetrics.FullPlusPct, riverMetrics.FullPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_flush", "Couleur+ (River)", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", riverMetrics.FlushPlusPct, riverMetrics.FlushPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_straight", "Quinte+ (River)", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", riverMetrics.StraightPlusPct, riverMetrics.StraightPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_trips_plus", "Brelan+ (River)", "Probabilité d'avoir au moins un Brelan (Set ou Trips) d'ici la river.", "#D97706", riverMetrics.TripsPlusPct, riverMetrics.TripsPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_two_pair_plus", "Double Paire+ (River)", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", riverMetrics.TwoPairPlusPct, riverMetrics.TwoPairPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_top_pair_plus", "Top Paire+ (River)", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", riverMetrics.TopPairPlusPct, riverMetrics.TopPairPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_one_pair_plus", "Paire ou mieux (River)", "Probabilité d'avoir au moins une paire à l'abattage (7 cartes).", "#0284C7", riverMetrics.OnePairPlusPct, riverMetrics.OnePairPlusPct / 100.0 * filtered.TotalWeight)
         };
+
+        var flopMadeHands = new List<PostflopCategoryResult>(PostflopAnalyzer.MadeDefinitions.Length);
+        for (int i = 0; i < PostflopAnalyzer.MadeDefinitions.Length; i++)
+        {
+            var def = PostflopAnalyzer.MadeDefinitions[i];
+            double pct = flopMetrics.MadePcts[i];
+            double wCombos = pct / 100.0 * filtered.TotalWeight;
+            flopMadeHands.Add(new PostflopCategoryResult(
+                def.Key, def.Label, def.Tooltip, def.Color,
+                (int)Math.Round(wCombos), wCombos, pct, []));
+        }
+
+        var flopDraws = new List<PostflopCategoryResult>(PostflopAnalyzer.DrawDefinitions.Length);
+        for (int i = 0; i < PostflopAnalyzer.DrawDefinitions.Length; i++)
+        {
+            var def = PostflopAnalyzer.DrawDefinitions[i];
+            double pct = flopMetrics.DrawPcts[i];
+            double wCombos = pct / 100.0 * filtered.TotalWeight;
+            flopDraws.Add(new PostflopCategoryResult(
+                def.Key, def.Label, def.Tooltip, def.Color,
+                (int)Math.Round(wCombos), wCombos, pct, []));
+        }
 
         return new PreflopStatsResult(
             OriginalCombos: range.Count,
@@ -103,7 +132,14 @@ public static class PreflopStatsAnalyzer
             GlobalFlopHitPct: flopMetrics.GlobalHitPct,
             AverageShowdownEquityVsRandomPct: riverMetrics.EquityVsRandomPct,
             FlopFrequencies: flopItems,
-            RiverProjections: riverItems);
+            RiverProjections: riverItems,
+            FlopMadeHands: flopMadeHands,
+            FlopDraws: flopDraws,
+            RangeDna: new RangeDnaSummary(
+                flopMetrics.DnaStrongPct, flopMetrics.DnaStrongPct / 100.0 * filtered.TotalWeight,
+                flopMetrics.DnaMediumPct, flopMetrics.DnaMediumPct / 100.0 * filtered.TotalWeight,
+                flopMetrics.DnaDrawsPct, flopMetrics.DnaDrawsPct / 100.0 * filtered.TotalWeight,
+                flopMetrics.DnaAirPct, flopMetrics.DnaAirPct / 100.0 * filtered.TotalWeight));
     }
 
     private readonly record struct FlopMetrics(
@@ -113,20 +149,32 @@ public static class PreflopStatsAnalyzer
         double TwoPairPlusPct,
         double FlushDrawPct,
         double StraightDrawPct,
-        double AirPct);
+        double AirPct,
+        double[] MadePcts,
+        double[] DrawPcts,
+        double DnaStrongPct,
+        double DnaMediumPct,
+        double DnaDrawsPct,
+        double DnaAirPct);
 
     private readonly record struct RiverMetrics(
         double OnePairPlusPct,
         double TopPairPlusPct,
         double TwoPairPlusPct,
+        double TripsPlusPct,
         double StraightPlusPct,
         double FlushPlusPct,
         double FullPlusPct,
+        double QuadsPlusPct,
+        double StraightFlushPct,
         double EquityVsRandomPct);
 
     private static FlopMetrics ComputeExactFlopMetrics(HandRange filtered, ulong deadMask)
     {
         double totalW = 0, globalHitW = 0, topPairPlusW = 0, anyPairPlusW = 0, twoPairPlusW = 0, fdW = 0, sdW = 0, airW = 0;
+        var madeW = new double[PostflopAnalyzer.MadeDefinitions.Length];
+        var drawW = new double[PostflopAnalyzer.DrawDefinitions.Length];
+        var dnaW = new double[4];
 
         Span<int> deck = stackalloc int[Card.DeckSize];
         foreach (var wc in filtered.CombosSpan)
@@ -156,22 +204,33 @@ public static class PreflopStatsAnalyzer
                         EvaluateFlopBoard(
                             combo, c0, c1, c2, w,
                             ref totalW, ref globalHitW, ref topPairPlusW, ref anyPairPlusW,
-                            ref twoPairPlusW, ref fdW, ref sdW, ref airW);
+                            ref twoPairPlusW, ref fdW, ref sdW, ref airW,
+                            madeW, drawW, dnaW);
                     }
                 }
             }
         }
 
         double Pct(double v) => totalW > 0 ? PercentageFormatter.ClampPercent((v / totalW) * 100.0) : 0.0;
+        var madePcts = new double[madeW.Length];
+        for (int i = 0; i < madeW.Length; i++) madePcts[i] = Pct(madeW[i]);
+        var drawPcts = new double[drawW.Length];
+        for (int i = 0; i < drawW.Length; i++) drawPcts[i] = Pct(drawW[i]);
+
         return new FlopMetrics(
             Pct(globalHitW), Pct(topPairPlusW), Pct(anyPairPlusW),
-            Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW));
+            Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW),
+            madePcts, drawPcts,
+            Pct(dnaW[0]), Pct(dnaW[1]), Pct(dnaW[2]), Pct(dnaW[3]));
     }
 
     private static FlopMetrics ComputeMonteCarloFlopMetrics(HandRange filtered, ulong deadMask, int samples, ulong seed)
     {
         var alias = BuildAlias(filtered.CombosSpan);
         double totalW = 0, globalHitW = 0, topPairPlusW = 0, anyPairPlusW = 0, twoPairPlusW = 0, fdW = 0, sdW = 0, airW = 0;
+        var madeW = new double[PostflopAnalyzer.MadeDefinitions.Length];
+        var drawW = new double[PostflopAnalyzer.DrawDefinitions.Length];
+        var dnaW = new double[4];
 
         var rng = new Xoshiro(seed);
         Span<int> availDeck = stackalloc int[Card.DeckSize];
@@ -196,13 +255,21 @@ public static class PreflopStatsAnalyzer
             EvaluateFlopBoard(
                 combo, c0, c1, c2, 1.0,
                 ref totalW, ref globalHitW, ref topPairPlusW, ref anyPairPlusW,
-                ref twoPairPlusW, ref fdW, ref sdW, ref airW);
+                ref twoPairPlusW, ref fdW, ref sdW, ref airW,
+                madeW, drawW, dnaW);
         }
 
         double Pct(double v) => totalW > 0 ? PercentageFormatter.ClampPercent((v / totalW) * 100.0) : 0.0;
+        var madePcts = new double[madeW.Length];
+        for (int i = 0; i < madeW.Length; i++) madePcts[i] = Pct(madeW[i]);
+        var drawPcts = new double[drawW.Length];
+        for (int i = 0; i < drawW.Length; i++) drawPcts[i] = Pct(drawW[i]);
+
         return new FlopMetrics(
             Pct(globalHitW), Pct(topPairPlusW), Pct(anyPairPlusW),
-            Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW));
+            Pct(twoPairPlusW), Pct(fdW), Pct(sdW), Pct(airW),
+            madePcts, drawPcts,
+            Pct(dnaW[0]), Pct(dnaW[1]), Pct(dnaW[2]), Pct(dnaW[3]));
     }
 
     private static void EvaluateFlopBoard(
@@ -216,78 +283,47 @@ public static class PreflopStatsAnalyzer
         ref double twoPairPlusW,
         ref double fdW,
         ref double sdW,
-        ref double airW)
+        ref double airW,
+        double[] madeW,
+        double[] drawW,
+        double[] dnaW)
     {
         int r0 = b0 >> 2, r1 = b1 >> 2, r2 = b2 >> 2;
-        int topBoardRank = Math.Max(r0, Math.Max(r1, r2));
+        int d0 = r0, d1 = r1, d2 = r2;
+        if (d0 < d1) (d0, d1) = (d1, d0);
+        if (d1 < d2) (d1, d2) = (d2, d1);
+        if (d0 < d1) (d0, d1) = (d1, d0);
+
+        Rank topBoardRank = (Rank)d0;
+        Rank? secondBoardRank = d1 != d0 ? (Rank)d1 : (d2 != d0 ? (Rank)d2 : null);
+
+        Span<int> boardRankCounts = stackalloc int[Card.RankCount];
+        Span<int> boardSuitCounts = stackalloc int[Card.SuitCount];
+        boardRankCounts[r0]++;
+        boardRankCounts[r1]++;
+        boardRankCounts[r2]++;
+        boardSuitCounts[b0 & 3]++;
+        boardSuitCounts[b1 & 3]++;
+        boardSuitCounts[b2 & 3]++;
+        uint boardRankMask = (1u << r0) | (1u << r1) | (1u << r2);
 
         ulong mask5 = combo.RawMask | (1UL << b0) | (1UL << b1) | (1UL << b2);
         int score = HandEvaluator.EvaluateMaskUnchecked(mask5);
         var cat = (HandCategory)(score >> HandEvaluation.CategoryShift);
 
+        int madeIdx = PostflopAnalyzer.ClassifyMadeHand(cat, combo, boardRankCounts, topBoardRank, secondBoardRank);
+        var drawFlags = PostflopAnalyzer.ClassifyDrawFlags(cat, combo, 3, boardRankMask, boardSuitCounts, topBoardRank);
+
         bool isTwoPairPlus = cat >= HandCategory.TwoPair;
         bool isAnyPairPlus = cat >= HandCategory.OnePair;
         bool isTopPairPlus = isTwoPairPlus ||
                              (cat == HandCategory.OnePair &&
-                              ((combo.IsPair && (int)combo.Card1.Rank > topBoardRank) ||
-                               (int)combo.Card1.Rank == topBoardRank ||
-                               (int)combo.Card2.Rank == topBoardRank));
-
-        // Flush draw check (4 cards of same suit with >=1 hole card, or already a flush)
-        bool hasFlushDraw = false;
-        if (cat >= HandCategory.Flush)
-        {
-            hasFlushDraw = true;
-        }
-        else
-        {
-            int s0 = b0 & 3, s1 = b1 & 3, s2 = b2 & 3;
-            int hs1 = (int)combo.Card1.Suit, hs2 = (int)combo.Card2.Suit;
-            for (int s = 0; s < 4; s++)
-            {
-                int holeCount = (hs1 == s ? 1 : 0) + (hs2 == s ? 1 : 0);
-                if (holeCount == 0) continue;
-                int boardCount = (s0 == s ? 1 : 0) + (s1 == s ? 1 : 0) + (s2 == s ? 1 : 0);
-                if (holeCount + boardCount == 4)
-                {
-                    hasFlushDraw = true;
-                    break;
-                }
-            }
-        }
-
-        // Straight draw check (OESD or Gutshot using >=1 hole card)
-        bool hasStraightDraw = false;
-        bool hasOesd = false;
-        if (cat < HandCategory.Straight)
-        {
-            uint holeRankMask = combo.Card1.RankBit | combo.Card2.RankBit;
-            uint combinedMask = holeRankMask | (1u << r0) | (1u << r1) | (1u << r2);
-            uint outs = 0;
-            for (int w = 0; w < StraightWindows.Length; w++)
-            {
-                uint win = StraightWindows[w];
-                if ((holeRankMask & win) == 0) continue;
-                uint present = combinedMask & win;
-                if (BitOperations.PopCount(present) == 4)
-                {
-                    outs |= win ^ present;
-                }
-            }
-
-            int outCount = BitOperations.PopCount(outs);
-            if (outCount >= 2)
-            {
-                hasOesd = true;
-                hasStraightDraw = true;
-            }
-            else if (outCount == 1)
-            {
-                hasStraightDraw = true;
-            }
-        }
-
-        bool isGlobalHit = isAnyPairPlus || hasFlushDraw || hasOesd;
+                              ((combo.IsPair && combo.Card1.Rank > topBoardRank) ||
+                               combo.Card1.Rank == topBoardRank ||
+                               combo.Card2.Rank == topBoardRank));
+        bool hasFlushDraw = cat >= HandCategory.Flush || drawFlags.FlushDraw;
+        bool hasStraightDraw = drawFlags.Oesd || drawFlags.Gutshot;
+        bool isGlobalHit = isAnyPairPlus || hasFlushDraw || drawFlags.Oesd;
         bool isAir = !isAnyPairPlus && !hasFlushDraw && !hasStraightDraw;
 
         totalW += weight;
@@ -298,6 +334,19 @@ public static class PreflopStatsAnalyzer
         if (hasFlushDraw) fdW += weight;
         if (hasStraightDraw) sdW += weight;
         if (isAir) airW += weight;
+
+        madeW[madeIdx] += weight;
+        if (drawFlags.FlushDraw) drawW[0] += weight;
+        if (drawFlags.Oesd) drawW[1] += weight;
+        if (drawFlags.Gutshot) drawW[2] += weight;
+        if (drawFlags.ComboDraw) drawW[3] += weight;
+        if (drawFlags.BackdoorFd) drawW[4] += weight;
+        if (drawFlags.Overcards) drawW[5] += weight;
+
+        if (madeIdx <= 6) dnaW[0] += weight;
+        else if (madeIdx <= 11) dnaW[1] += weight;
+        else if (drawFlags.HasRealDraw) dnaW[2] += weight;
+        else dnaW[3] += weight;
     }
 
     private static RiverMetrics ComputeRiverProjectionsAndEquity(
@@ -319,7 +368,7 @@ public static class PreflopStatsAnalyzer
         }
 
         int workerCount = Math.Min(Environment.ProcessorCount, samples);
-        long onePairPlus = 0, topPairPlus = 0, twoPairPlus = 0, straightPlus = 0, flushPlus = 0, fullPlus = 0;
+        long onePairPlus = 0, topPairPlus = 0, twoPairPlus = 0, tripsPlus = 0, straightPlus = 0, flushPlus = 0, fullPlus = 0, quadsPlus = 0, sfCount = 0;
         double equityAcc = 0.0;
         object mergeLock = new();
 
@@ -331,7 +380,7 @@ public static class PreflopStatsAnalyzer
             if (count <= 0) return;
 
             var rng = new Xoshiro(SplitMix64(seed + (ulong)wIdx * 0xBF58476D1CE4E5B9UL));
-            long lOne = 0, lTop = 0, lTwo = 0, lStr = 0, lFl = 0, lFull = 0;
+            long lOne = 0, lTop = 0, lTwo = 0, lTrips = 0, lStr = 0, lFl = 0, lFull = 0, lQuads = 0, lSf = 0;
             double lEq = 0.0;
             Span<int> deckSpan = availDeck.AsSpan(0, baseLen);
 
@@ -376,9 +425,12 @@ public static class PreflopStatsAnalyzer
                     }
                 }
 
+                if (cat >= HandCategory.ThreeOfAKind) lTrips++;
                 if (cat >= HandCategory.Straight) lStr++;
                 if (cat >= HandCategory.Flush) lFl++;
                 if (cat >= HandCategory.FullHouse) lFull++;
+                if (cat >= HandCategory.FourOfAKind) lQuads++;
+                if (cat >= HandCategory.StraightFlush) lSf++;
             }
 
             lock (mergeLock)
@@ -386,9 +438,12 @@ public static class PreflopStatsAnalyzer
                 onePairPlus += lOne;
                 topPairPlus += lTop;
                 twoPairPlus += lTwo;
+                tripsPlus += lTrips;
                 straightPlus += lStr;
                 flushPlus += lFl;
                 fullPlus += lFull;
+                quadsPlus += lQuads;
+                sfCount += lSf;
                 equityAcc += lEq;
             }
         });
@@ -398,9 +453,12 @@ public static class PreflopStatsAnalyzer
             Pct(onePairPlus),
             Pct(topPairPlus),
             Pct(twoPairPlus),
+            Pct(tripsPlus),
             Pct(straightPlus),
             Pct(flushPlus),
             Pct(fullPlus),
+            Pct(quadsPlus),
+            Pct(sfCount),
             samples > 0 ? PercentageFormatter.ClampPercent(equityAcc / samples * 100.0) : 0.0);
     }
 

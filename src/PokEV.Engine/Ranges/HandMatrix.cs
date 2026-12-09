@@ -264,6 +264,159 @@ public sealed class HandMatrix
     }
 
     /// <summary>
+    /// Updates the weight of multiple 13x13 cells in <paramref name="range"/> in a single pass.
+    /// </summary>
+    public static HandRange SetCellsWeight(
+        HandRange range,
+        IEnumerable<(int Row, int Col)> cells,
+        double weight)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(cells);
+        if (double.IsNaN(weight) || weight < 0.0 || weight > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(weight));
+        }
+
+        var dict = new Dictionary<short, WeightedCombo>(range.Count + 64);
+        foreach (var wc in range.Combos)
+        {
+            dict[wc.Combo.Id] = wc;
+        }
+
+        foreach (var (row, col) in cells)
+        {
+            if ((uint)row >= Size || (uint)col >= Size)
+            {
+                continue;
+            }
+
+            var cellRange = RangeParser.Parse(GetCellLabel(row, col));
+            foreach (var wc in cellRange.Combos)
+            {
+                if (weight <= 0.0)
+                {
+                    dict.Remove(wc.Combo.Id);
+                }
+                else
+                {
+                    dict[wc.Combo.Id] = new WeightedCombo(wc.Combo, weight);
+                }
+            }
+        }
+
+        return HandRange.FromCombos(dict.Values);
+    }
+
+    /// <summary>
+    /// Computes the matrix interval covered between an anchor cell and a target cell:
+    /// horizontal on same row, vertical on same column, parallel diagonal when |dr| == |dc|,
+    /// or bounding rectangle otherwise.
+    /// </summary>
+    public static IReadOnlyList<(int Row, int Col)> GetIntervalCells(
+        int startRow,
+        int startCol,
+        int endRow,
+        int endCol)
+    {
+        if ((uint)startRow >= Size || (uint)startCol >= Size ||
+            (uint)endRow >= Size || (uint)endCol >= Size)
+        {
+            return [];
+        }
+
+        var result = new List<(int Row, int Col)>();
+        int dr = endRow - startRow;
+        int dc = endCol - startCol;
+
+        if (startRow == endRow)
+        {
+            int step = dc >= 0 ? 1 : -1;
+            for (int c = startCol; c != endCol + step; c += step)
+            {
+                result.Add((startRow, c));
+            }
+        }
+        else if (startCol == endCol)
+        {
+            int step = dr >= 0 ? 1 : -1;
+            for (int r = startRow; r != endRow + step; r += step)
+            {
+                result.Add((r, startCol));
+            }
+        }
+        else if (Math.Abs(dr) == Math.Abs(dc))
+        {
+            int stepR = dr >= 0 ? 1 : -1;
+            int stepC = dc >= 0 ? 1 : -1;
+            int steps = Math.Abs(dr);
+            for (int i = 0; i <= steps; i++)
+            {
+                result.Add((startRow + i * stepR, startCol + i * stepC));
+            }
+        }
+        else
+        {
+            int minR = Math.Min(startRow, endRow);
+            int maxR = Math.Max(startRow, endRow);
+            int minC = Math.Min(startCol, endCol);
+            int maxC = Math.Max(startCol, endCol);
+            for (int r = minR; r <= maxR; r++)
+            {
+                for (int c = minC; c <= maxC; c++)
+                {
+                    result.Add((r, c));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Adds all Broadway hands (both cards Ten or higher) or all Suited hands at 100% weight.
+    /// </summary>
+    public static HandRange AddBroadway(HandRange range)
+    {
+        var cells = new List<(int Row, int Col)>(25);
+        // RanksDescending: 0=A, 1=K, 2=Q, 3=J, 4=T
+        for (int r = 0; r <= 4; r++)
+        {
+            for (int c = 0; c <= 4; c++)
+            {
+                cells.Add((r, c));
+            }
+        }
+
+        return SetCellsWeight(range, cells, 1.0);
+    }
+
+    public static HandRange AddSuited(HandRange range)
+    {
+        var cells = new List<(int Row, int Col)>(78);
+        for (int r = 0; r < Size - 1; r++)
+        {
+            for (int c = r + 1; c < Size; c++)
+            {
+                cells.Add((r, c));
+            }
+        }
+
+        return SetCellsWeight(range, cells, 1.0);
+    }
+
+    public static HandRange AddPocketPairs(HandRange range)
+    {
+        var cells = new List<(int Row, int Col)>(Size);
+        for (int r = 0; r < Size; r++)
+        {
+            cells.Add((r, r));
+        }
+
+        return SetCellsWeight(range, cells, 1.0);
+    }
+
+    /// <summary>
     /// Formats a HandRange into compact standard poker range notation (e.g. "TT+, AJs+, 50%:A5s").
     /// Re-parsing the output produces the equivalent HandRange.
     /// </summary>

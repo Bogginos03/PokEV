@@ -16,6 +16,7 @@ public sealed class BoardCardSlotViewModel
 
     public BoardCardSlotViewModel(int slotIndex, Card? card)
     {
+        CardValue = card;
         SlotLabel = slotIndex < 3 ? $"Flop {slotIndex + 1}" : (slotIndex == 3 ? "Turn" : "River");
         if (card is null)
         {
@@ -46,11 +47,39 @@ public sealed class BoardCardSlotViewModel
         }
     }
 
+    public Card? CardValue { get; }
     public string SlotLabel { get; }
     public bool HasCard { get; }
     public string RankText { get; }
     public string SuitSymbol { get; }
     public SolidColorBrush SuitBrush { get; }
+
+    public static BoardCardSlotViewModel[] BuildDynamicCards(string? text, int maxCards = 6)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+
+        Card[] cards;
+        try
+        {
+            cards = Card.ParseCards(text);
+        }
+        catch
+        {
+            return [];
+        }
+
+        int count = Math.Min(cards.Length, maxCards);
+        var result = new BoardCardSlotViewModel[count];
+        for (int i = 0; i < count; i++)
+        {
+            result[i] = new BoardCardSlotViewModel(i, cards[i]);
+        }
+
+        return result;
+    }
 
     public static BoardCardSlotViewModel[] BuildSlots(string? boardText)
     {

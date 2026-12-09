@@ -1,0 +1,9 @@
+<UserControl x:Class="PokEV.Desktop.Controls.FilterPieChart"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="174"
+             Height="174">
+    <Grid>
+        <Canvas x:Name="PieCanvas" Width="174" Height="174" />
+    </Grid>
+</UserControl>

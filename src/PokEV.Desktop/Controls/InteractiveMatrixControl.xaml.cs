@@ -1,15 +1,23 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using PokEV.Desktop.ViewModels;
+using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.Controls;
 
 public partial class InteractiveMatrixControl : UserControl
 {
+    private const int WmMouseHWheel = 0x020E;
+
     private bool _isDragging;
+    private bool _isShiftCopying;
+    private MatrixCellViewModel? _shiftAnchorCell;
     private MatrixCellViewModel? _hoveredCell;
     private Window? _hostWindow;
+    private HwndSource? _hwndSource;
 
     public InteractiveMatrixControl()
     {
@@ -27,6 +35,9 @@ public partial class InteractiveMatrixControl : UserControl
             _hostWindow = win;
             _hostWindow.PreviewKeyDown += HostWindow_KeyStateChanged;
             _hostWindow.PreviewKeyUp += HostWindow_KeyStateChanged;
+            _hostWindow.PreviewMouseLeftButtonUp += HostWindow_MouseLeftButtonUp;
+            _hwndSource = PresentationSource.FromVisual(win) as HwndSource;
+            _hwndSource?.AddHook(WndProcHook);
         }
     }
 
@@ -37,12 +48,83 @@ public partial class InteractiveMatrixControl : UserControl
 
     private void DetachWindowHooks()
     {
+        if (_hwndSource is not null)
+        {
+            _hwndSource.RemoveHook(WndProcHook);
+            _hwndSource = null;
+        }
+
         if (_hostWindow is not null)
         {
             _hostWindow.PreviewKeyDown -= HostWindow_KeyStateChanged;
             _hostWindow.PreviewKeyUp -= HostWindow_KeyStateChanged;
+            _hostWindow.PreviewMouseLeftButtonUp -= HostWindow_MouseLeftButtonUp;
             _hostWindow = null;
         }
+    }
+
+    private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmMouseHWheel && IsVisible && IsShiftPressed() && MatrixHostGrid.IsMouseOver)
+        {
+            int rawDelta = unchecked((short)((wParam.ToInt64() >> 16) & 0xFFFF));
+            // On Windows drivers/touchpads that remap Shift+WheelUp to horizontal scroll left (-120), flip sign
+            int steps = -Math.Sign(rawDelta);
+            if (steps != 0 && TryApplyShiftWheelAtPosition(Mouse.GetPosition(MatrixGrid), steps))
+            {
+                handled = true;
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static bool IsShiftPressed() =>
+        Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ||
+        Keyboard.IsKeyDown(Key.LeftShift) ||
+        Keyboard.IsKeyDown(Key.RightShift);
+
+    private MatrixCellViewModel? ResolveCellAtPoint(Point pos)
+    {
+        var vm = ViewModel;
+        if (vm is null || MatrixGrid.ActualWidth <= 0 || MatrixGrid.ActualHeight <= 0)
+        {
+            return null;
+        }
+
+        if (pos.X < 0 || pos.Y < 0 || pos.X > MatrixGrid.ActualWidth || pos.Y > MatrixGrid.ActualHeight)
+        {
+            return null;
+        }
+
+        int col = Math.Clamp((int)(pos.X / (MatrixGrid.ActualWidth / HandMatrix.Size)), 0, HandMatrix.Size - 1);
+        int row = Math.Clamp((int)(pos.Y / (MatrixGrid.ActualHeight / HandMatrix.Size)), 0, HandMatrix.Size - 1);
+        int idx = row * HandMatrix.Size + col;
+        return (uint)idx < (uint)vm.Cells.Count ? vm.Cells[idx] : null;
+    }
+
+    private bool TryApplyShiftWheelAtPosition(Point pos, int steps)
+    {
+        var vm = ViewModel;
+        if (vm is null || vm.IsReadOnlyOverlay || vm.IsFilterPaintMode || steps == 0)
+        {
+            return false;
+        }
+
+        var target = ResolveCellAtPoint(pos) ?? _hoveredCell;
+        if (target is null || target.IsOutOfRangeFilterDisabled)
+        {
+            return false;
+        }
+
+        _hoveredCell = target;
+        vm.AdjustCellWeightByStep(target, steps);
+        return true;
+    }
+
+    private void HostWindow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        Control_MouseUp(sender, e);
     }
 
     private void HostWindow_KeyStateChanged(object sender, KeyEventArgs e)
@@ -62,6 +144,15 @@ public partial class InteractiveMatrixControl : UserControl
         MatrixGrid.Cursor = ViewModel?.IsReadOnlyOverlay == true ? Cursors.Arrow : Cursors.Hand;
         ViewModel?.UpdateCtrlPreview(null, isCtrlDown: false);
         ViewModel?.ResetWheelUndoGrouping();
+        ViewModel?.NotifyHoveredCell(null);
+
+        if (_isShiftCopying && e.LeftButton != MouseButtonState.Pressed)
+        {
+            _isShiftCopying = false;
+            _shiftAnchorCell = null;
+            ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+            ViewModel?.CancelShiftWeightCopy();
+        }
     }
 
     private void MatrixGrid_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -74,13 +165,7 @@ public partial class InteractiveMatrixControl : UserControl
 
     private void MatrixGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        var vm = ViewModel;
-        if (vm is null || vm.IsReadOnlyOverlay || _hoveredCell is null)
-        {
-            return;
-        }
-
-        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        if (!IsShiftPressed())
         {
             return;
         }
@@ -88,9 +173,11 @@ public partial class InteractiveMatrixControl : UserControl
         int steps = Math.Sign(e.Delta);
         if (steps != 0)
         {
-            vm.AdjustCellWeightByStep(_hoveredCell, steps);
-            e.Handled = true;
+            TryApplyShiftWheelAtPosition(e.GetPosition(MatrixGrid), steps);
         }
+
+        // Prevent parent ScrollViewer from scrolling while Shift+Wheel targets the matrix
+        e.Handled = true;
     }
 
     private void Cell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -100,6 +187,22 @@ public partial class InteractiveMatrixControl : UserControl
 
         if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
         {
+            if (cell.IsOutOfRangeFilterDisabled)
+            {
+                return;
+            }
+
+            if (IsShiftPressed() && !vm.IsFilterPaintMode)
+            {
+                _isDragging = false;
+                _isShiftCopying = true;
+                _shiftAnchorCell = cell;
+                vm.BeginShiftWeightCopy(cell);
+                UpdateShiftCopyArrow(cell);
+                e.Handled = true;
+                return;
+            }
+
             if (e.ClickCount == 2 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
             {
                 _isDragging = false;
@@ -122,6 +225,11 @@ public partial class InteractiveMatrixControl : UserControl
 
         if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
         {
+            if (cell.IsOutOfRangeFilterDisabled)
+            {
+                return;
+            }
+
             _isDragging = true;
             vm.BeginCellPaint(cell, erase: true);
             e.Handled = true;
@@ -136,7 +244,24 @@ public partial class InteractiveMatrixControl : UserControl
         if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
         {
             _hoveredCell = cell;
+            vm.NotifyHoveredCell(cell);
             RefreshCtrlHoverState();
+
+            if (_isShiftCopying && !vm.IsReadOnlyOverlay)
+            {
+                if (e.LeftButton != MouseButtonState.Pressed)
+                {
+                    _isShiftCopying = false;
+                    ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+                    vm.CommitShiftWeightCopy(cell);
+                    _shiftAnchorCell = null;
+                    return;
+                }
+
+                vm.UpdateShiftWeightCopy(cell);
+                UpdateShiftCopyArrow(cell);
+                return;
+            }
 
             if (!_isDragging || vm.IsReadOnlyOverlay) return;
 
@@ -154,8 +279,16 @@ public partial class InteractiveMatrixControl : UserControl
         }
     }
 
-    private void Control_MouseUp(object sender, MouseEventArgs e)
+    private void Control_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isShiftCopying)
+        {
+            _isShiftCopying = false;
+            ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+            ViewModel?.CommitShiftWeightCopy(_hoveredCell ?? _shiftAnchorCell);
+            _shiftAnchorCell = null;
+        }
+
         if (_isDragging)
         {
             _isDragging = false;
@@ -163,14 +296,70 @@ public partial class InteractiveMatrixControl : UserControl
         }
     }
 
-    private void Slider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void DualSlider_DragStarted(object? sender, EventArgs e)
     {
         ViewModel?.BeginSliderGesture();
     }
 
-    private void Slider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+    private void DualSlider_DragCompleted(object? sender, EventArgs e)
     {
         ViewModel?.EndSliderGesture();
+    }
+
+    private void UpdateShiftCopyArrow(MatrixCellViewModel target)
+    {
+        if (_shiftAnchorCell is null ||
+            MatrixGrid.ActualWidth <= 0 ||
+            MatrixGrid.ActualHeight <= 0 ||
+            (_shiftAnchorCell.Row == target.Row && _shiftAnchorCell.Col == target.Col))
+        {
+            ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        double cellW = MatrixGrid.ActualWidth / HandMatrix.Size;
+        double cellH = MatrixGrid.ActualHeight / HandMatrix.Size;
+
+        double x1 = (_shiftAnchorCell.Col + 0.5) * cellW;
+        double y1 = (_shiftAnchorCell.Row + 0.5) * cellH;
+        double x2 = (target.Col + 0.5) * cellW;
+        double y2 = (target.Row + 0.5) * cellH;
+
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 4.0)
+        {
+            ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        double ux = dx / len;
+        double uy = dy / len;
+        double px = -uy;
+        double py = ux;
+
+        double shaftEndX = x2 - ux * 10.0;
+        double shaftEndY = y2 - uy * 10.0;
+
+        ShiftArrowHalo.X1 = x1;
+        ShiftArrowHalo.Y1 = y1;
+        ShiftArrowHalo.X2 = shaftEndX;
+        ShiftArrowHalo.Y2 = shaftEndY;
+
+        ShiftArrowLine.X1 = x1;
+        ShiftArrowLine.Y1 = y1;
+        ShiftArrowLine.X2 = shaftEndX;
+        ShiftArrowLine.Y2 = shaftEndY;
+
+        ShiftArrowHead.Points = new PointCollection
+        {
+            new Point(x2, y2),
+            new Point(x2 - ux * 12.0 + px * 5.5, y2 - uy * 12.0 + py * 5.5),
+            new Point(x2 - ux * 12.0 - px * 5.5, y2 - uy * 12.0 - py * 5.5)
+        };
+
+        ShiftCopyArrowLayer.Visibility = Visibility.Visible;
     }
 
     private void RefreshCtrlHoverState()
@@ -179,7 +368,7 @@ public partial class InteractiveMatrixControl : UserControl
         if (vm is null) return;
 
         bool isCtrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        bool showCtrlOverlay = isCtrl && _hoveredCell is not null && !vm.IsReadOnlyOverlay;
+        bool showCtrlOverlay = isCtrl && !_isShiftCopying && _hoveredCell is not null && !vm.IsReadOnlyOverlay;
 
         if (showCtrlOverlay && _hoveredCell is not null)
         {
@@ -199,7 +388,7 @@ public partial class InteractiveMatrixControl : UserControl
             MatrixGrid.Cursor = vm.IsReadOnlyOverlay ? Cursors.Arrow : Cursors.Hand;
         }
 
-        vm.UpdateCtrlPreview(_hoveredCell, isCtrl);
+        vm.UpdateCtrlPreview(_hoveredCell, isCtrl && !_isShiftCopying);
     }
 
     private void PositionCtrlCursor(Point pos)

@@ -120,6 +120,8 @@ public sealed class MainViewModel : ObservableObject
         AddPlayerCommand = new RelayCommand(AddPlayer, () => Players.Count < 6);
         RemovePlayerCommand = new RelayCommand<PlayerSlotViewModel>(RemovePlayer);
         ClearBoardCommand = new RelayCommand(() => BoardText = string.Empty);
+        ClearDeadCardsCommand = new RelayCommand(() => DeadCardsText = string.Empty);
+        RemoveDeadCardCommand = new RelayCommand<BoardCardSlotViewModel>(RemoveDeadCard);
         RandomBoardCommand = new RelayCommand(DrawRandomBoardStep);
         RandomFlopCommand = new RelayCommand(DrawRandomFlop);
         RandomTurnCommand = new RelayCommand(DrawRandomTurn);
@@ -175,6 +177,8 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand AddPlayerCommand { get; }
     public RelayCommand<PlayerSlotViewModel> RemovePlayerCommand { get; }
     public RelayCommand ClearBoardCommand { get; }
+    public RelayCommand ClearDeadCardsCommand { get; }
+    public RelayCommand<BoardCardSlotViewModel> RemoveDeadCardCommand { get; }
     public RelayCommand RandomBoardCommand { get; }
     public RelayCommand RandomFlopCommand { get; }
     public RelayCommand RandomTurnCommand { get; }
@@ -330,6 +334,11 @@ public sealed class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _deadCardsText, value))
             {
+                OnPropertyChanged(nameof(DeadCardsList));
+                OnPropertyChanged(nameof(DeadCardSlots));
+                OnPropertyChanged(nameof(HasDeadCards));
+                OnPropertyChanged(nameof(CanAddDeadCard));
+                OnPropertyChanged(nameof(DeadCardsSummaryText));
                 UpdateCardRemoval();
                 if (AutoCalculate)
                 {
@@ -338,6 +347,29 @@ public sealed class MainViewModel : ObservableObject
             }
         }
     }
+
+    public IReadOnlyList<Card> DeadCardsList
+    {
+        get
+        {
+            try { return Card.ParseCards(DeadCardsText); } catch { return []; }
+        }
+    }
+
+    public IReadOnlyList<BoardCardSlotViewModel> DeadCardSlots => BoardCardSlotViewModel.BuildDynamicCards(DeadCardsText, 6);
+    public bool HasDeadCards => DeadCardsList.Count > 0;
+    public bool CanAddDeadCard => DeadCardSlots.Count < 6;
+
+    private void RemoveDeadCard(BoardCardSlotViewModel? slot)
+    {
+        if (slot?.CardValue is not Card card) return;
+        DeadCardsText = string.Join(" ", DeadCardsList.Where(c => c != card).Select(c => c.ToString()));
+    }
+
+    public string DeadCardsSummaryText =>
+        DeadCardsList.Count == 0
+            ? "Cartes mortes : aucune"
+            : $"Cartes mortes ({DeadCardsList.Count}) : {string.Join(" ", DeadCardsList)}";
 
     public string BoardError { get => _boardError; private set => SetProperty(ref _boardError, value); }
     public bool AutoCalculate { get => _autoCalculate; set => SetProperty(ref _autoCalculate, value); }

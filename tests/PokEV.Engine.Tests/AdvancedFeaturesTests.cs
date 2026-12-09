@@ -318,4 +318,181 @@ public class AdvancedFeaturesTests
             Assert.True(PresetBoards.MatchesFlop(preset.Id, drawn[0], drawn[1], drawn[2]));
         }
     }
+
+    [Fact]
+    public void PreflopHandRanking_GetPercentageIntervalRange_PartitionsCleanly()
+    {
+        var top5 = PreflopHandRanking.GetTopPercentageRange(5.0);
+        var top20 = PreflopHandRanking.GetTopPercentageRange(20.0);
+        var band0To20 = PreflopHandRanking.GetPercentageIntervalRange(0.0, 20.0);
+        var band5To20 = PreflopHandRanking.GetPercentageIntervalRange(5.0, 20.0);
+
+        Assert.Equal(top20.Count, band0To20.Count);
+        Assert.Equal(top20.Count - top5.Count, band5To20.Count);
+        Assert.False(band5To20.Contains(Combo.Parse("AsAh"))); // AA excluded above 5%
+        Assert.True(PreflopHandRanking.GetPercentageIntervalRange(25.0, 20.0).IsEmpty);
+    }
+
+    [Fact]
+    public void HandMatrix_IntervalCopyAndQuickAdd_ProduceExpectedCombosAndWeights()
+    {
+        // Vertical offsuit interval: AJo (3,0) -> A9o (5,0) = AJo, ATo, A9o (3 * 12 = 36 combos)
+        var vertical = HandMatrix.GetIntervalCells(3, 0, 5, 0);
+        Assert.Equal([(3, 0), (4, 0), (5, 0)], vertical);
+        var weighted = HandMatrix.SetCellsWeight(HandRange.Empty, vertical, 0.5);
+        Assert.Equal(36, weighted.Count);
+        Assert.Equal(18.0, weighted.TotalWeight, precision: 6);
+        Assert.Equal(0.5, weighted.GetWeight(Combo.Parse("AsTd")));
+
+        // Horizontal suited interval: AJs (0,3) -> A9s (0,5)
+        Assert.Equal([(0, 3), (0, 4), (0, 5)], HandMatrix.GetIntervalCells(0, 3, 0, 5));
+
+        // Diagonal pair interval: JJ (3,3) -> 88 (6,6)
+        Assert.Equal([(3, 3), (4, 4), (5, 5), (6, 6)], HandMatrix.GetIntervalCells(3, 3, 6, 6));
+
+        // Quick-add buttons: Broadway (5 pairs*6 + 10 suited*4 + 10 offsuit*12 = 190) and Suited (78*4 = 312)
+        var broadway = HandMatrix.AddBroadway(HandRange.Empty);
+        Assert.Equal(190, broadway.Count);
+        Assert.True(broadway.Contains(Combo.Parse("TsTd")));
+        Assert.True(broadway.Contains(Combo.Parse("KsQd")));
+        Assert.False(broadway.Contains(Combo.Parse("9s9d")));
+
+        var suited = HandMatrix.AddSuited(HandRange.Empty);
+        Assert.Equal(78 * 4, suited.Count); // 78 suited hand classes * 4 combos = 312
+    }
+
+    [Fact]
+    public void PreflopStatsAnalyzer_EmptyBoard_ComputesFullFlopMadeHandsAndDraws()
+    {
+        var top20 = PreflopHandRanking.GetPercentageIntervalRange(0.0, 20.0);
+        var stats = PreflopStatsAnalyzer.Analyze(top20, riverProjectionSamples: 20_000, seed: 777UL);
+
+        Assert.Equal(13, stats.FlopMadeHands.Count);
+        Assert.Equal(6, stats.FlopDraws.Count);
+        Assert.Equal(9, stats.RiverProjections.Count);
+        Assert.Equal(100.0, stats.FlopMadeHands.Sum(m => m.Percentage), precision: 6);
+
+        foreach (var item in stats.FlopMadeHands.Concat(stats.FlopDraws))
+        {
+            Assert.InRange(item.Percentage, 0.0, 100.0);
+        }
+
+        foreach (var r in stats.RiverProjections)
+        {
+            Assert.InRange(r.Percentage, 0.0, 100.0);
+        }
+    }
+
+    [Fact]
+    public void PostflopAnalyzer_AnalyzeRiverProjections_FlopTurnRiver_AreBoundedAndAccurate()
+    {
+        var hand = RangeParser.Parse("AsKs");
+
+        // River (5 cards): AsKs already made Flush -> Flush+ = 100%
+        var river = PostflopAnalyzer.AnalyzeRiverProjections(hand, Card.ParseCards("7s 4s 2d 9c 3s"));
+        Assert.Equal(100.0, river.Single(r => r.Key == "river_flush").Percentage, precision: 6);
+        Assert.Equal(0.0, river.Single(r => r.Key == "river_full_plus").Percentage, precision: 6);
+
+        // Turn (4 cards): 9 remaining spades + 3 Aces + 3 Kings = 15 outs out of 46 remaining cards (As, Ks, 7s, 4s, 2d, 9c used = 46 left)
+        var turn = PostflopAnalyzer.AnalyzeRiverProjections(hand, Card.ParseCards("7s 4s 2d 9c"));
+        Assert.Equal(9.0 / 46.0 * 100.0, turn.Single(r => r.Key == "river_flush").Percentage, precision: 4);
+
+        // Flop (3 cards): monotonic probabilities from OnePair+ down to StraightFlush
+        var range = PreflopHandRanking.GetPercentageIntervalRange(0, 20);
+        var flop = PostflopAnalyzer.AnalyzeRiverProjections(range, Card.ParseCards("As Kd 7c"), seed: 42UL);
+        Assert.Equal(9, flop.Count);
+        foreach (var item in flop)
+        {
+            Assert.InRange(item.Percentage, 0.0, 100.0);
+        }
+    }
+
+    [Fact]
+    public void PostflopAnalyzer_ApplyCategoryAndComboFilter_SupportsReverseAndPreciseExceptions()
+    {
+        // Board: Ah Kd 7s
+        // AA (3 left -> set), KQs (3 left -> mid_pair), KsQs/KhQh/KcQc, KhJh (1 combo -> high_card / K high), 3c2c (1 combo -> high_card)
+        var range = RangeParser.Parse("AA, KQs, KhJh, 3c2c");
+        var board = Card.ParseCards("Ah Kd 7s");
+        var analysis = PostflopAnalyzer.Analyze(range, board);
+        var filtered = range.ApplyCardRemoval(CardMask.FromCards(board));
+        var allCats = analysis.MadeHands.Concat(analysis.Draws).ToList();
+
+        // Normal mode: select "set" only -> 3 AA combos
+        var setsOnly = PostflopAnalyzer.ApplyCategoryAndComboFilter(filtered, allCats, ["set"], isReverseMode: false);
+        Assert.Equal(3, setsOnly.Count);
+
+        // Reverse mode: exclude "high_card" (folds KhJh and 3c2c), EXCEPT include KhJh explicitly!
+        var exceptionIds = new HashSet<short> { Combo.Parse("KhJh").Id };
+        var reversedWithException = PostflopAnalyzer.ApplyCategoryAndComboFilter(
+            filtered, allCats, ["high_card"], isReverseMode: true, includedComboIds: exceptionIds);
+
+        Assert.Equal(7, reversedWithException.Count); // 3 AA + 3 KQs + KhJh (excludes 3c2c)
+        Assert.True(reversedWithException.Contains(Combo.Parse("KhJh")));
+        Assert.False(reversedWithException.Contains(Combo.Parse("3c2c")));
+    }
+
+    [Fact]
+    public void PreflopStatsAnalyzer_EmptyBoard_ComputesValidRangeDnaSummingTo100()
+    {
+        var range = RangeParser.Parse("AA, KK, AKs, 76s, 32o");
+        var stats = PreflopStatsAnalyzer.Analyze(range, riverProjectionSamples: 150, seed: 7UL);
+
+        double sum = stats.RangeDna.StrongHandsPct + stats.RangeDna.MediumHandsPct + stats.RangeDna.PureDrawsPct + stats.RangeDna.AirPct;
+        Assert.Equal(100.0, sum, precision: 5);
+        Assert.InRange(stats.RangeDna.StrongHandsPct, 0.0, 100.0);
+        Assert.InRange(stats.RangeDna.MediumHandsPct, 0.0, 100.0);
+        Assert.InRange(stats.RangeDna.PureDrawsPct, 0.0, 100.0);
+        Assert.InRange(stats.RangeDna.AirPct, 0.0, 100.0);
+    }
+
+    [Fact]
+    public void StreetFilterEvaluator_MultiColorPartitionReverseAndContinuity_WorkCorrectly()
+    {
+        // Range: AA, KQs, 3c2c on Flop Ah Kd 7s -> Turn 2s -> River 9h
+        var range = RangeParser.Parse("AA, KQs, 3c2c");
+        var flop = Card.ParseCards("Ah Kd 7s");
+        var flopInput = range.ApplyCardRemoval(CardMask.FromCards(flop));
+        var flopAnalysis = PostflopAnalyzer.Analyze(flopInput, flop);
+        var flopCats = flopAnalysis.MadeHands.Concat(flopAnalysis.Draws).ToList();
+
+        // Filter 0 ("Call"): AA (set) -> 3 combos
+        // Filter 1 ("Bluff", Reversed): initially selects high_card (3c2c, 1 combo) -> wait: if we exclude high_card by selecting set+mid_pair then reverse, OR select AA + 3c2c in filter 1? Let's test normal Filter 0 ("set") + Reversed Filter 1 (selects "high_card" so reversed keeps AA+KQs, which overlaps AA but Filter 0 takes priority) -> better: test Filter 0 (normal "set") + Filter 1 ("mid_pair") leaving 3c2c unassigned
+        var f0 = new ColorFilterDefinition(0, "Raise", new HashSet<string> { "set" }, new HashSet<short>(), new HashSet<short>(), IsReversed: false);
+        var f1 = new ColorFilterDefinition(1, "Call", new HashSet<string> { "mid_pair" }, new HashSet<short>(), new HashSet<short>(), IsReversed: false);
+        var f2 = new ColorFilterDefinition(2, "Empty", new HashSet<string>(), new HashSet<short>(), new HashSet<short>(), IsReversed: false);
+
+        var flopResult = StreetFilterEvaluator.Evaluate(flopInput, flopCats, [f0, f1, f2]);
+        Assert.True(flopResult.HasActiveFilters);
+        Assert.Equal(6, flopResult.RetainedUnionRange.Count); // 3 AA + 3 KQs; 3c2c is dropped!
+        Assert.False(flopResult.RetainedUnionRange.Contains(Combo.Parse("3c2c")));
+
+        double totalPct = flopResult.Filters.Sum(f => f.AssignedPercentage) + flopResult.UnassignedPercentage;
+        Assert.Equal(100.0, totalPct, precision: 6);
+
+        // Turn 2s: feed RetainedUnionRange (after card removal of 2s). 3c2c cannot reappear even if Turn brings a 2!
+        var turnBoard = Card.ParseCards("Ah Kd 7s 2s");
+        var turnInput = flopResult.RetainedUnionRange.ApplyCardRemoval(Card.Parse("2s").Mask);
+        Assert.False(turnInput.Contains(Combo.Parse("3c2c")));
+
+        var turnAnalysis = PostflopAnalyzer.Analyze(turnInput, turnBoard);
+        var turnCats = turnAnalysis.MadeHands.Concat(turnAnalysis.Draws).ToList();
+
+        // On Turn, test Reverse on Filter 0: select "set" (AA) as what we DON'T want, enable Reverse -> keeps all non-sets (KQs)
+        var turnF0 = new ColorFilterDefinition(0, "Non-Set", new HashSet<string> { "set" }, new HashSet<short>(), new HashSet<short>(), IsReversed: true);
+        var turnResult = StreetFilterEvaluator.Evaluate(turnInput, turnCats, [turnF0]);
+        Assert.Equal(3, turnResult.RetainedUnionRange.Count); // only KQs kept
+        Assert.False(turnResult.RetainedUnionRange.Contains(Combo.Parse("AcAs")));
+        Assert.Equal(100.0, turnResult.Filters[0].AssignedPercentage + turnResult.UnassignedPercentage, precision: 6);
+    }
+
+    [Fact]
+    public void HandMatrix_AddPocketPairs_SelectsAll13Pairs()
+    {
+        var pairs = HandMatrix.AddPocketPairs(HandRange.Empty);
+        Assert.Equal(13 * 6, pairs.Count);
+        Assert.True(pairs.Contains(Combo.Parse("AsAh")));
+        Assert.True(pairs.Contains(Combo.Parse("2c2d")));
+        Assert.False(pairs.Contains(Combo.Parse("AsKs")));
+    }
 }

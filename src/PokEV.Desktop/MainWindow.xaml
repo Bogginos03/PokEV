@@ -25,8 +25,8 @@
                     <TextBlock Text="PokEV" FontSize="20" FontWeight="Bold" Foreground="#2563EB" VerticalAlignment="Center" />
                     <Border Background="#F1F5F9" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="12,0,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Button Command="{Binding SwitchToFlopECommand}" Content="1 · Flop-E" Padding="12,5"
-                                    ToolTip="Analyse du range face au board (raccourci touche 1)">
+                            <Button Command="{Binding SwitchToFlopECommand}" Content="Flop-E" Padding="12,5"
+                                    ToolTip="Analyse du range face au board (raccourci touche P)">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource NavPillButton}">
                                         <Style.Triggers>
@@ -38,8 +38,8 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Command="{Binding SwitchToEquitECommand}" Content="2 · Equit-E" Padding="12,5"
-                                    ToolTip="Calculateur d'équité multi-joueurs (raccourci touche 2)">
+                            <Button Command="{Binding SwitchToEquitECommand}" Content="Equit-E" Padding="12,5"
+                                    ToolTip="Calculateur d'équité multi-joueurs (raccourci touche P)">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource NavPillButton}">
                                         <Style.Triggers>
@@ -55,8 +55,9 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Format & Dynamic Stack Depth -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,16,2">
+                <!-- Format & Dynamic Stack Depth (Equit-E only) -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,16,2"
+                            Visibility="{Binding IsEquitEMode, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Format :" Foreground="{StaticResource TextMuted}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <Border Background="#F1F5F9" BorderBrush="{StaticResource BorderLight}" BorderThickness="1" CornerRadius="8" Padding="3">
                         <StackPanel Orientation="Horizontal">
@@ -133,6 +134,7 @@
                 <!-- Calculation & Config Controls -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
                     <Button Style="{StaticResource SecondaryButton}" Command="{Binding ReloadAutoConfigCommand}" Content="Recharger JSON" Padding="9,5" Margin="0,0,8,0"
+                            Visibility="{Binding IsEquitEMode, Converter={StaticResource BoolToVis}}"
                             ToolTip="Recharger Config/auto_ranges.json" />
                     <CheckBox IsChecked="{Binding AutoCalculate}" Content="Calcul auto" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,8,0"
                               Visibility="{Binding IsEquitEMode, Converter={StaticResource BoolToVis}}" />
@@ -219,88 +221,136 @@
                                     </Border>
                                 </DockPanel>
 
-                                <!-- Separated Streets: [ Flop (3) ] | [ Turn (1) ] | [ River (1) ] + Street Buttons -->
-                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,10,4">
+                                <!-- Clickable Street Slots: [ FLOP (3) ] | [ TURN (1) ] | [ RIVER (1) ] + Street Randoms + Prominent Vider -->
+                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="7,5" Margin="0,0,8,4">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <!-- FLOP (3 cards) -->
-                                            <StackPanel Margin="0,0,8,0">
-                                                <TextBlock Text="FLOP (3)" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
-                                                <ItemsControl ItemsSource="{Binding Postflop.FlopSlots}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal" />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" Margin="0,0,4,0" ToolTip="{Binding SlotLabel}">
-                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                                    <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
-                                                                    <TextBlock Text="{Binding SuitSymbol}" FontSize="11.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                            <!-- FLOP (clickable 3-card slot) -->
+                                            <Button Click="OpenPostflopFlopPicker_Click" Cursor="Hand" Margin="0,0,6,0"
+                                                    ToolTip="Cliquez pour choisir ou modifier les 3 cartes du Flop">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="3,2">
+                                                            <StackPanel>
+                                                                <TextBlock Text="FLOP (3) ✎" FontSize="9" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                                <ItemsControl ItemsSource="{Binding Postflop.FlopSlots}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <StackPanel Orientation="Horizontal" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Width="34" Height="40" Margin="0,0,3,0" ToolTip="{Binding SlotLabel}">
+                                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                                    <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
+                                                                                    <TextBlock Text="{Binding SuitSymbol}" FontSize="11" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Bd" Property="Background" Value="#EFF6FF" />
+                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="#93C5FD" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,6,4" />
+
+                                            <!-- TURN (clickable 1-card slot + "+ Turn") -->
+                                            <StackPanel Margin="0,0,6,0">
+                                                <Button Click="OpenPostflopTurnPicker_Click" Cursor="Hand"
+                                                        ToolTip="Cliquez pour choisir ou modifier la Turn">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="3,2">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="TURN ✎" FontSize="9" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Width="34" Height="40" ToolTip="{Binding Postflop.TurnSlot.SlotLabel}">
+                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Postflop.TurnSlot.RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding Postflop.TurnSlot.SuitSymbol}" FontSize="11" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Border>
                                                                 </StackPanel>
                                                             </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Bd" Property="Background" Value="#EFF6FF" />
+                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#93C5FD" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
                                             </StackPanel>
 
-                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
+                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,6,4" />
 
-                                            <!-- TURN (1 card + "+ Turn" button) -->
-                                            <StackPanel Margin="0,0,8,0">
-                                                <TextBlock Text="TURN" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" ToolTip="{Binding Postflop.TurnSlot.SlotLabel}">
-                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="{Binding Postflop.TurnSlot.RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" />
-                                                            <TextBlock Text="{Binding Postflop.TurnSlot.SuitSymbol}" FontSize="11.5" Foreground="{Binding Postflop.TurnSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <Button Style="{StaticResource SecondaryButton}"
-                                                            Command="{Binding Postflop.RandomTurnCommand}"
-                                                            Content="+ Turn"
-                                                            Padding="7,3"
-                                                            FontSize="10.5"
-                                                            Margin="5,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            ToolTip="Tirer une Turn aléatoire (complète le Flop si vide, ou relance la Turn)" />
-                                                </StackPanel>
-                                            </StackPanel>
-
-                                            <Border Width="1" Background="#CBD5E1" Margin="2,4,10,4" />
-
-                                            <!-- RIVER (1 card + "+ River" button) -->
+                                            <!-- RIVER (clickable 1-card slot) -->
                                             <StackPanel>
-                                                <TextBlock Text="RIVER" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,0,0,3" />
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="7" Width="36" Height="44" ToolTip="{Binding Postflop.RiverSlot.SlotLabel}">
-                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="{Binding Postflop.RiverSlot.RankText}" FontWeight="Bold" FontSize="13" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" />
-                                                            <TextBlock Text="{Binding Postflop.RiverSlot.SuitSymbol}" FontSize="11.5" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <Button Style="{StaticResource SecondaryButton}"
-                                                            Command="{Binding Postflop.RandomRiverCommand}"
-                                                            Content="+ River"
-                                                            Padding="7,3"
-                                                            FontSize="10.5"
-                                                            Margin="5,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            ToolTip="Tirer une River aléatoire (complète Flop/Turn si vides, ou relance la River)" />
-                                                </StackPanel>
+                                                <Button Click="OpenPostflopRiverPicker_Click" Cursor="Hand"
+                                                        ToolTip="Cliquez pour choisir ou modifier la River">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="3,2">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="RIVER ✎" FontSize="9" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" Margin="0,0,0,2" />
+                                                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Width="34" Height="40" ToolTip="{Binding Postflop.RiverSlot.SlotLabel}">
+                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Postflop.RiverSlot.RankText}" FontWeight="Bold" FontSize="12.5" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding Postflop.RiverSlot.SuitSymbol}" FontSize="11" Foreground="{Binding Postflop.RiverSlot.SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Bd" Property="Background" Value="#EFF6FF" />
+                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#93C5FD" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- Street Random Actions + Prominent Clear ("Vider") -->
                                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenPostflopBoardPicker_Click" Margin="0,0,6,4" />
-                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding Postflop.RandomFlopCommand}" Content="Flop aléatoire" Padding="11,6" Margin="0,0,6,4"
-                                                ToolTip="Tire uniquement un Flop de 3 cartes (sans Turn ni River)" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomFullBoardCommand}" Content="Board complet (5 cartes)" Margin="0,0,6,4"
-                                                ToolTip="Tire ou complète tout le board jusqu'à 5 cartes d'un coup" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.ClearBoardCommand}" Content="Vider" Margin="0,0,0,4"
-                                                ToolTip="Passer en analyse statistique globale (board vide) [Échap]" />
+                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding Postflop.RandomFlopCommand}" Content="Flop aléatoire" Padding="10,6" FontSize="11.5" Margin="0,0,5,4"
+                                                ToolTip="Tire un Flop de 3 cartes" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomTurnCommand}" Content="+ Turn" Padding="8,6" FontSize="11.5" Margin="0,0,5,4"
+                                                ToolTip="Tire ou relance la Turn" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomRiverCommand}" Content="+ River" Padding="8,6" FontSize="11.5" Margin="0,0,5,4"
+                                                ToolTip="Tire ou relance la River" />
+                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomFullBoardCommand}" Content="5 cartes" Padding="8,6" FontSize="11.5" Margin="0,0,7,4"
+                                                ToolTip="Tire un board complet de 5 cartes" />
+                                        <Button Command="{Binding Postflop.ClearBoardCommand}"
+                                                Cursor="Hand"
+                                                Margin="0,0,0,4"
+                                                ToolTip="Vider le board et réinitialiser les filtres [Échap]">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Background="#DC2626" CornerRadius="7" Padding="11,6">
+                                                        <TextBlock Text="✕ Vider" FontWeight="Bold" FontSize="11.5" Foreground="White" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="#B91C1C" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
                                     </WrapPanel>
                                 </WrapPanel>
 
@@ -427,22 +477,56 @@
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1*" />
+                                        <ColumnDefinition Width="0.85*" />
                                         <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="0.7*" />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="1.5*" />
+                                        <ColumnDefinition Width="1.45*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Board (texte)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
-                                        <TextBox Text="{Binding Postflop.BoardText, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Cartes mortes (max 6)" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3" />
+                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ItemsControl ItemsSource="{Binding Postflop.DeadCardSlots}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Command="{Binding DataContext.Postflop.RemoveDeadCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,4,2"
+                                                                ToolTip="Cliquer pour retirer cette carte morte">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="Bd" Background="#FFFFFF" BorderBrush="#94A3B8" BorderThickness="1" CornerRadius="5" Width="28" Height="32">
+                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="11.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding SuitSymbol}" FontSize="10" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#DC2626" />
+                                                                            <Setter TargetName="Bd" Property="Background" Value="#FEF2F2" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
+                                                    Click="OpenPostflopDeadCardsPicker_Click"
+                                                    Visibility="{Binding Postflop.CanAddDeadCard, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Ajouter des cartes mortes (jusqu'à 6 cartes via le sélecteur visuel)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="×" Padding="6,4" Height="32" FontWeight="Bold" Margin="0,0,0,2"
+                                                    Command="{Binding Postflop.ClearDeadCardsCommand}"
+                                                    Visibility="{Binding Postflop.HasDeadCards, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Effacer toutes les cartes mortes" />
+                                        </WrapPanel>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Cartes mortes" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
-                                        <TextBox Text="{Binding Postflop.DeadCardsText, UpdateSourceTrigger=PropertyChanged}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Range / Main (texte)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
+                                        <TextBlock Text="Range / Main (texte)" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
                                         <TextBox Text="{Binding Postflop.RangeText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding Postflop.IsExactHandMode}" FontFamily="Consolas" FontSize="12" />
                                     </StackPanel>
                                 </Grid>
@@ -461,256 +545,438 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- CASE A : EMPTY BOARD -> GLOBAL FLOP HIT + RIVER PROJECTION -->
-                        <StackPanel Visibility="{Binding Postflop.IsEmptyBoardMode, Converter={StaticResource BoolToVis}}">
-                            <Border Style="{StaticResource DashboardCard}" Padding="14" Margin="0,0,0,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Grid.Column="0" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12"
-                                            ToolTip="Pourcentage global de flops où l'on touche au moins une paire, un tirage couleur ou un tirage quinte bilatéral (OESD).">
-                                        <StackPanel>
-                                            <TextBlock Text="Touche globale au Flop" FontSize="12" FontWeight="SemiBold" Foreground="#065F46" />
-                                            <TextBlock Text="{Binding Postflop.GlobalFlopHitText}" FontSize="26" FontWeight="Bold" Foreground="#059669" Margin="0,2,0,2" />
-                                            <TextBlock Text="{Binding Postflop.PreflopModeBadge}" FontSize="10.5" Foreground="#047857" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </Border>
-
-                                    <Border Grid.Column="2" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12"
-                                            ToolTip="Équité moyenne réalisée à l'abattage (5 cartes du board) face à une range aléatoire, avec prise en compte stricte des bloqueurs.">
-                                        <StackPanel>
-                                            <TextBlock Text="Équité moyenne jusqu'à la River" FontSize="12" FontWeight="SemiBold" Foreground="#1E40AF" />
-                                            <TextBlock Text="{Binding Postflop.AverageEquityVsRandomText}" FontSize="26" FontWeight="Bold" Foreground="#2563EB" Margin="0,2,0,2" />
-                                            <TextBlock Text="Confrontation vs range aléatoire (50 cartes restantes)" FontSize="10.5" Foreground="#1D4ED8" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-                            </Border>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Flop Frequencies -->
-                                <Border Grid.Column="0" Style="{StaticResource DashboardCard}" Padding="12">
-                                    <StackPanel>
-                                        <TextBlock Text="Fréquences de touche au Flop" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8" />
-                                        <ItemsControl ItemsSource="{Binding Postflop.PreflopFlopFrequencies}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,5" ToolTip="{Binding Tooltip}">
-                                                        <StackPanel>
-                                                            <DockPanel Margin="0,0,0,4">
-                                                                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" />
-                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding PercentageText}" FontWeight="Bold" FontSize="12" Foreground="#0F172A" HorizontalAlignment="Right" />
-                                                            </DockPanel>
-                                                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="5" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
+                        <!-- RANGE DNA (TOUJOURS VISIBLE, Y COMPRIS BOARD VIDE) -->
+                        <Border Style="{StaticResource DashboardCard}" Padding="10,7" Margin="0,0,0,8"
+                                ToolTip="Range DNA : répartition globale en 4 blocs (100 % des combos actifs).">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Range DNA" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Postflop.StatusText}" FontSize="10.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Border CornerRadius="5" ClipToBounds="True" Height="10" Background="#E2E8F0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding Postflop.DnaStrongWidth}" />
+                                            <ColumnDefinition Width="{Binding Postflop.DnaMediumWidth}" />
+                                            <ColumnDefinition Width="{Binding Postflop.DnaDrawsWidth}" />
+                                            <ColumnDefinition Width="{Binding Postflop.DnaAirWidth}" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="#9333EA" ToolTip="{Binding Postflop.DnaStrongLabel}" />
+                                        <Border Grid.Column="1" Background="#2563EB" ToolTip="{Binding Postflop.DnaMediumLabel}" />
+                                        <Border Grid.Column="2" Background="#0D9488" ToolTip="{Binding Postflop.DnaDrawsLabel}" />
+                                        <Border Grid.Column="3" Background="#94A3B8" ToolTip="{Binding Postflop.DnaAirLabel}" />
+                                    </Grid>
                                 </Border>
-
-                                <!-- River Projections -->
-                                <Border Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="12">
-                                    <StackPanel>
-                                        <TextBlock Text="Projection d'ici la River (7 cartes)" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8" />
-                                        <ItemsControl ItemsSource="{Binding Postflop.PreflopRiverProjections}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,5" ToolTip="{Binding Tooltip}">
-                                                        <StackPanel>
-                                                            <DockPanel Margin="0,0,0,4">
-                                                                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" />
-                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding PercentageText}" FontWeight="Bold" FontSize="12" Foreground="#0F172A" HorizontalAlignment="Right" />
-                                                            </DockPanel>
-                                                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="5" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="#9333EA" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Postflop.DnaStrongLabel}" FontSize="10.5" FontWeight="SemiBold" />
                                     </StackPanel>
-                                </Border>
-                            </Grid>
-                        </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="#2563EB" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Postflop.DnaMediumLabel}" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="#0D9488" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Postflop.DnaDrawsLabel}" FontSize="10.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="#94A3B8" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Postflop.DnaAirLabel}" FontSize="10.5" Foreground="#475569" />
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- CASE B : SPECIFIC BOARD -> RANGE DNA + MADE HANDS + DRAWS -->
-                        <StackPanel Visibility="{Binding Postflop.IsSpecificBoardMode, Converter={StaticResource BoolToVis}}">
-                            <Border Style="{StaticResource DashboardCard}" Padding="14,10" Margin="0,0,0,12"
-                                    ToolTip="Range DNA : répartition globale en 4 blocs (100% des combos actifs).">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Range DNA" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Postflop.StatusText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    </DockPanel>
+                        <!-- PERMANENT COMPACT 2-COLUMN VIEW (EMPTY, TEXTURE, FLOP, TURN, RIVER) -->
+                        <Grid Grid.IsSharedSizeScope="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="1*" />
+                            </Grid.ColumnDefinitions>
 
-                                    <Border CornerRadius="6" ClipToBounds="True" Height="14" Background="#E2E8F0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="{Binding Postflop.DnaStrongWidth}" />
-                                                <ColumnDefinition Width="{Binding Postflop.DnaMediumWidth}" />
-                                                <ColumnDefinition Width="{Binding Postflop.DnaDrawsWidth}" />
-                                                <ColumnDefinition Width="{Binding Postflop.DnaAirWidth}" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" Background="#9333EA" ToolTip="{Binding Postflop.DnaStrongLabel}" />
-                                            <Border Grid.Column="1" Background="#2563EB" ToolTip="{Binding Postflop.DnaMediumLabel}" />
-                                            <Border Grid.Column="2" Background="#0D9488" ToolTip="{Binding Postflop.DnaDrawsLabel}" />
-                                            <Border Grid.Column="3" Background="#94A3B8" ToolTip="{Binding Postflop.DnaAirLabel}" />
-                                        </Grid>
-                                    </Border>
-
-                                    <WrapPanel Margin="0,7,0,0">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
-                                            <Border Width="10" Height="10" CornerRadius="2" Background="#9333EA" Margin="0,0,5,0" />
-                                            <TextBlock Text="{Binding Postflop.DnaStrongLabel}" FontSize="11.5" FontWeight="SemiBold" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
-                                            <Border Width="10" Height="10" CornerRadius="2" Background="#2563EB" Margin="0,0,5,0" />
-                                            <TextBlock Text="{Binding Postflop.DnaMediumLabel}" FontSize="11.5" FontWeight="SemiBold" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
-                                            <Border Width="10" Height="10" CornerRadius="2" Background="#0D9488" Margin="0,0,5,0" />
-                                            <TextBlock Text="{Binding Postflop.DnaDrawsLabel}" FontSize="11.5" FontWeight="SemiBold" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                                            <Border Width="10" Height="10" CornerRadius="2" Background="#94A3B8" Margin="0,0,5,0" />
-                                            <TextBlock Text="{Binding Postflop.DnaAirLabel}" FontSize="11.5" Foreground="#475569" />
-                                        </StackPanel>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.15*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="1*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Made Hands -->
-                                <Border Grid.Column="0" Style="{StaticResource DashboardCard}" Padding="12">
+                            <!-- LEFT COLUMN: Made Hands (Top) + Draws (Bottom, hidden on River) -->
+                            <StackPanel Grid.Column="0">
+                                <Border Style="{StaticResource DashboardCard}" Padding="9,7" Margin="0,0,0,8">
                                     <StackPanel>
-                                        <TextBlock Text="Mains Faites (cliquez pour filtrer)" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8" />
+                                        <DockPanel Margin="0,0,0,5">
+                                            <TextBlock Text="{Binding Postflop.LeftMadeHandsTitle}" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center" />
+                                            <TextBlock DockPanel.Dock="Right" Text="clic / glisser = filtrer" FontSize="10.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                                                       Visibility="{Binding Postflop.CanFilterCategories, Converter={StaticResource BoolToVis}}" />
+                                        </DockPanel>
                                         <ItemsControl ItemsSource="{Binding Postflop.MadeHands}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Command="{Binding DataContext.Postflop.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"
+                                                    <Border CornerRadius="5" Padding="6,3.5" Margin="0,0,0,2.5" BorderThickness="1"
                                                             ToolTip="{Binding Tooltip}"
-                                                            Cursor="Hand"
-                                                            Margin="0,0,0,4">
-                                                        <Button.Template>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border x:Name="Bd" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,5">
-                                                                    <StackPanel>
-                                                                        <Grid Margin="0,0,0,3">
-                                                                            <Grid.ColumnDefinitions>
-                                                                                <ColumnDefinition Width="*" />
-                                                                                <ColumnDefinition Width="Auto" />
-                                                                                <ColumnDefinition Width="Auto" />
-                                                                            </Grid.ColumnDefinitions>
-                                                                            <StackPanel Orientation="Horizontal">
-                                                                                <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                                                <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" />
-                                                                            </StackPanel>
-                                                                            <TextBlock Grid.Column="1" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="6,0,6,0" />
-                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" MinWidth="66" TextAlignment="Right" />
-                                                                        </Grid>
-                                                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="4" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
-                                                                    </StackPanel>
-                                                                </Border>
-                                                                <ControlTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB" />
-                                                                        <Setter TargetName="Bd" Property="Background" Value="#EFF6FF" />
-                                                                    </DataTrigger>
+                                                            MouseLeftButtonDown="PostflopCategory_MouseLeftButtonDown"
+                                                            MouseEnter="PostflopCategory_MouseEnter"
+                                                            MouseLeave="PostflopCategory_MouseLeave"
+                                                            Cursor="Hand">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="#F8FAFC" />
+                                                                <Setter Property="BorderBrush" Value="#E2E8F0" />
+                                                                <Style.Triggers>
                                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                                        <Setter TargetName="Bd" Property="Background" Value="#F1F5F9" />
+                                                                        <Setter Property="Background" Value="#F1F5F9" />
                                                                     </Trigger>
-                                                                </ControlTemplate.Triggers>
-                                                            </ControlTemplate>
-                                                        </Button.Template>
-                                                    </Button>
+                                                                    <DataTrigger Binding="{Binding IsHoverHighlighted}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="#059669" />
+                                                                        <Setter Property="Background" Value="#ECFDF5" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{Binding ActiveFilterBrush}" />
+                                                                        <Setter Property="Background" Value="{Binding ActiveFilterSoftBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="168" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="46" />
+                                                                <ColumnDefinition Width="68" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <Border Width="7" Height="7" CornerRadius="3.5" Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}"
+                                                                             Height="8" VerticalAlignment="Center"
+                                                                             Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
+                                                                <Border Background="#DCFCE7" CornerRadius="3" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                        Visibility="{Binding HasHoverBadge, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding HoverBadgeText}" Foreground="#065F46" FontSize="9.5" FontWeight="Bold" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Grid.Column="2" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,0,4,0" TextAlignment="Right" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="3" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Draws -->
-                                <Border Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="12">
+                                <!-- Draws Card (hidden on 5-card River) -->
+                                <Border Style="{StaticResource DashboardCard}" Padding="9,7"
+                                        Visibility="{Binding Postflop.ShowDrawsSection, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>
-                                        <DockPanel Margin="0,0,0,8">
-                                            <TextBlock Text="Tirages (Flop / Turn)" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Tout afficher" Padding="7,3" FontSize="11"
+                                        <DockPanel Margin="0,0,0,5">
+                                            <TextBlock Text="{Binding Postflop.LeftDrawsTitle}" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Réinit. filtres" Padding="6,2" FontSize="10.5"
                                                     Command="{Binding Postflop.ClearFilterCommand}"
                                                     Visibility="{Binding Postflop.HasCategoryFilter, Converter={StaticResource BoolToVis}}" />
                                         </DockPanel>
                                         <ItemsControl ItemsSource="{Binding Postflop.Draws}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Command="{Binding DataContext.Postflop.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"
+                                                    <Border CornerRadius="5" Padding="6,3.5" Margin="0,0,0,2.5" BorderThickness="1"
                                                             ToolTip="{Binding Tooltip}"
-                                                            Cursor="Hand"
-                                                            Margin="0,0,0,5">
-                                                        <Button.Template>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border x:Name="Bd" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,5">
-                                                                    <StackPanel>
-                                                                        <Grid Margin="0,0,0,3">
-                                                                            <Grid.ColumnDefinitions>
-                                                                                <ColumnDefinition Width="*" />
-                                                                                <ColumnDefinition Width="Auto" />
-                                                                                <ColumnDefinition Width="Auto" />
-                                                                            </Grid.ColumnDefinitions>
-                                                                            <StackPanel Orientation="Horizontal">
-                                                                                <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                                                <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" />
-                                                                            </StackPanel>
-                                                                            <TextBlock Grid.Column="1" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="6,0,6,0" />
-                                                                            <TextBlock Grid.Column="2" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" MinWidth="66" TextAlignment="Right" />
-                                                                        </Grid>
-                                                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}" Height="4" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
-                                                                    </StackPanel>
-                                                                </Border>
-                                                                <ControlTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB" />
-                                                                        <Setter TargetName="Bd" Property="Background" Value="#EFF6FF" />
-                                                                    </DataTrigger>
+                                                            MouseLeftButtonDown="PostflopCategory_MouseLeftButtonDown"
+                                                            MouseEnter="PostflopCategory_MouseEnter"
+                                                            MouseLeave="PostflopCategory_MouseLeave"
+                                                            Cursor="Hand">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="#F8FAFC" />
+                                                                <Setter Property="BorderBrush" Value="#E2E8F0" />
+                                                                <Style.Triggers>
                                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                                        <Setter TargetName="Bd" Property="Background" Value="#F1F5F9" />
+                                                                        <Setter Property="Background" Value="#F1F5F9" />
                                                                     </Trigger>
-                                                                </ControlTemplate.Triggers>
-                                                            </ControlTemplate>
-                                                        </Button.Template>
-                                                    </Button>
+                                                                    <DataTrigger Binding="{Binding IsHoverHighlighted}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="#059669" />
+                                                                        <Setter Property="Background" Value="#ECFDF5" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{Binding ActiveFilterBrush}" />
+                                                                        <Setter Property="Background" Value="{Binding ActiveFilterSoftBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="168" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="46" />
+                                                                <ColumnDefinition Width="68" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <Border Width="7" Height="7" CornerRadius="3.5" Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Text="{Binding Label}" Foreground="#0F172A" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}"
+                                                                             Height="8" VerticalAlignment="Center"
+                                                                             Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
+                                                                <Border Background="#DCFCE7" CornerRadius="3" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                        Visibility="{Binding HasHoverBadge, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding HoverBadgeText}" Foreground="#065F46" FontSize="9.5" FontWeight="Bold" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Grid.Column="2" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,0,4,0" TextAlignment="Right" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="3" Text="{Binding PercentageText}" Foreground="#0F172A" FontWeight="Bold" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                        </StackPanel>
+                            </StackPanel>
+
+                            <!-- RIGHT COLUMN: River Probability (permanently visible alongside Made Hands/Draws) -->
+                            <StackPanel Grid.Column="2">
+                                <Border Style="{StaticResource DashboardCard}" Padding="9,7">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Postflop.RightRiverTitle}" FontWeight="Bold" FontSize="12.5" Margin="0,0,0,1" />
+                                        <TextBlock Text="{Binding Postflop.RightRiverSubtitle}" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding Postflop.PreflopRiverProjections}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="Bd" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="5" Padding="6,4" Margin="0,0,0,3" ToolTip="{Binding Tooltip}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="168" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="46" />
+                                                                <ColumnDefinition Width="68" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <Border Width="7" Height="7" CornerRadius="3.5" Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BarFraction, Mode=OneWay}"
+                                                                             Height="8" VerticalAlignment="Center"
+                                                                             Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />
+                                                                <Border Background="#DCFCE7" CornerRadius="3" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                        Visibility="{Binding HasHoverBadge, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding HoverBadgeText}" Foreground="#065F46" FontSize="9.5" FontWeight="Bold" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Grid.Column="2" Text="{Binding CombosText}" Foreground="{StaticResource TextMuted}" FontSize="11" Margin="0,0,4,0" TextAlignment="Right" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="3" Text="{Binding PercentageText}" FontWeight="Bold" FontSize="12" Foreground="#0F172A" TextAlignment="Right" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHoverHighlighted}" Value="True">
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#059669" />
+                                                            <Setter TargetName="Bd" Property="Background" Value="#ECFDF5" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
 
-                    <!-- Right Flop-E Panel: Directly Editable 13x13 Matrix -->
-                    <Border x:Name="FlopRightPanel" Grid.Row="0" Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="14" VerticalAlignment="Top">
+                    <!-- Right Flop-E Panel: Editable 13x13 Matrix + Separated Pie Chart & 5 Filters -->
+                    <Border x:Name="FlopRightPanel" Grid.Row="0" Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="12" VerticalAlignment="Top">
                         <StackPanel>
-                            <controls:InteractiveMatrixControl DataContext="{Binding Postflop.MatrixController}" Height="490" />
-                            <TextBlock Text="Cliquez/glissez pour éditer directement · Ctrl+Survol/Clic (↖ ← ↑) : plage X+ · Ctrl+Z/Y : Annuler/Rétablir"
-                                       Foreground="{StaticResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <controls:InteractiveMatrixControl DataContext="{Binding Postflop.MatrixController}" Height="460" />
+
+                            <!-- SEPARATED PIE CHART BLOCK + 5 NAMABLE COLOR FILTERS BLOCK -->
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Dedicated Enlarged Pie Chart Block -->
+                                <Border Grid.Column="0" Padding="12,10" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="Répartition" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                        <controls:FilterPieChart Slices="{Binding Postflop.PieSlices}" HorizontalAlignment="Center" />
+                                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="5" Padding="8,3" Margin="0,8,0,0" HorizontalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="8" Height="8" CornerRadius="4" Background="#CBD5E1" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="Reste : " FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding Postflop.UnassignedPercentText}" FontSize="11" FontWeight="SemiBold" Foreground="#334155" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Dedicated 5-Color Street Filters Block -->
+                                <Border Grid.Column="2" Padding="10,9" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8">
+                                    <StackPanel>
+                                        <!-- Header Row: Street Tabs + Reverse + Clear -->
+                                        <DockPanel Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Filtres" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Button Content="{Binding Postflop.FlopTabLabel}" Command="{Binding Postflop.SelectFilterStreetCommand}" CommandParameter="0" Margin="0,0,3,0">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                            <Setter Property="Padding" Value="7,3" />
+                                                            <Setter Property="FontSize" Value="11" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Postflop.IsFlopFilterStreet}" Value="True">
+                                                                    <Setter Property="Background" Value="#2563EB" />
+                                                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <Button Content="{Binding Postflop.TurnTabLabel}" Command="{Binding Postflop.SelectFilterStreetCommand}" CommandParameter="1"
+                                                        IsEnabled="{Binding Postflop.CanUseTurnFilter}" Margin="0,0,3,0">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                            <Setter Property="Padding" Value="7,3" />
+                                                            <Setter Property="FontSize" Value="11" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Postflop.IsTurnFilterStreet}" Value="True">
+                                                                    <Setter Property="Background" Value="#2563EB" />
+                                                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <Button Content="{Binding Postflop.RiverTabLabel}" Command="{Binding Postflop.SelectFilterStreetCommand}" CommandParameter="2"
+                                                        IsEnabled="{Binding Postflop.CanUseRiverFilter}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                            <Setter Property="Padding" Value="7,3" />
+                                                            <Setter Property="FontSize" Value="11" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Postflop.IsRiverFilterStreet}" Value="True">
+                                                                    <Setter Property="Background" Value="#2563EB" />
+                                                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <ToggleButton IsChecked="{Binding Postflop.IsActiveFilterReversed, Mode=TwoWay}"
+                                                              IsEnabled="{Binding Postflop.HasActiveColorFilter}"
+                                                              Cursor="Hand" Margin="0,0,4,0"
+                                                              ToolTip="Reverse sur le filtre actif : sélectionnez d'abord les mains à exclure puis cliquez sur Reverse pour conserver tout le reste.">
+                                                    <ToggleButton.Template>
+                                                        <ControlTemplate TargetType="ToggleButton">
+                                                            <Border x:Name="Bd" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="5" Padding="8,3">
+                                                                <TextBlock x:Name="Txt" Text="⇄ Reverse" FontSize="11" FontWeight="Bold" Foreground="#475569" />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="True">
+                                                                    <Setter TargetName="Bd" Property="Background" Value="#7C3AED" />
+                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#6D28D9" />
+                                                                    <Setter TargetName="Txt" Property="Foreground" Value="White" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsEnabled" Value="False">
+                                                                    <Setter Property="Opacity" Value="0.45" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </ToggleButton.Template>
+                                                </ToggleButton>
+                                                <Button Style="{StaticResource SecondaryButton}" Content="Réinit." Padding="7,3" FontSize="11"
+                                                        Command="{Binding Postflop.ClearFilterCommand}"
+                                                        ToolTip="Réinitialiser les filtres de la street affichée" />
+                                            </StackPanel>
+                                        </DockPanel>
+
+                                        <ItemsControl ItemsSource="{Binding Postflop.ColorFilters}" VerticalAlignment="Center">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="6" Padding="6,4" Margin="0,0,0,4" BorderThickness="1.2"
+                                                            MouseLeftButtonDown="ColorFilterRow_MouseLeftButtonDown" Cursor="Hand">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="White" />
+                                                                <Setter Property="BorderBrush" Value="#E2E8F0" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{Binding Brush}" />
+                                                                        <Setter Property="Background" Value="{Binding SoftBackgroundBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <Border Grid.Column="0" Background="{Binding Brush}" CornerRadius="4" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding ShortcutLabel}" Foreground="White" FontSize="11" FontWeight="Bold"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+
+                                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                                <TextBlock Text="Nom du filtre..." FontSize="11.5" Foreground="#94A3B8" Margin="3,0,0,0"
+                                                                           VerticalAlignment="Center" IsHitTestVisible="False">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                            <Style.Triggers>
+                                                                                <MultiDataTrigger>
+                                                                                    <MultiDataTrigger.Conditions>
+                                                                                        <Condition Binding="{Binding IsNameEmpty}" Value="True" />
+                                                                                        <Condition Binding="{Binding IsKeyboardFocused, ElementName=FilterNameBox}" Value="False" />
+                                                                                    </MultiDataTrigger.Conditions>
+                                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                                </MultiDataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBox x:Name="FilterNameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                                         FontSize="12" FontWeight="SemiBold" Foreground="#0F172A"
+                                                                         Background="Transparent" BorderThickness="0" Padding="2,1" VerticalAlignment="Center"
+                                                                         ToolTip="Cliquez pour nommer librement ce filtre de couleur" />
+                                                            </Grid>
+
+                                                            <Border Grid.Column="2" Background="#EDE9FE" BorderBrush="#C4B5FD" BorderThickness="1" CornerRadius="3" Padding="4,1" Margin="4,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsReversed, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="REV" FontSize="9.5" FontWeight="Bold" Foreground="#6D28D9" />
+                                                            </Border>
+
+                                                            <TextBlock Grid.Column="3" Text="{Binding CombosText}" FontSize="11" Foreground="{StaticResource TextMuted}"
+                                                                       Margin="4,0,6,0" VerticalAlignment="Center" />
+
+                                                            <TextBlock Grid.Column="4" Text="{Binding PercentageText}" FontSize="12" FontWeight="Bold" Foreground="#0F172A"
+                                                                       MinWidth="64" TextAlignment="Right" VerticalAlignment="Center" />
+
+                                                            <Button Grid.Column="5" Style="{StaticResource SecondaryButton}" Content="×" Padding="5,1" Margin="5,0,0,0" FontSize="11" FontWeight="Bold"
+                                                                    Command="{Binding DataContext.Postflop.ClearSingleFilterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Visibility="{Binding HasSelections, Converter={StaticResource BoolToVis}}"
+                                                                    ToolTip="Vider uniquement ce filtre" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="Touches 1–5 : activer · Re-clic / touche active / 0 : désactiver"
+                                                   FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -837,8 +1103,48 @@
                                         <TextBox Text="{Binding BoardText, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Cartes mortes (Card Removal)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
-                                        <TextBox Text="{Binding DeadCardsText, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Cartes mortes (max 6)" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,3" />
+                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ItemsControl ItemsSource="{Binding DeadCardSlots}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Command="{Binding DataContext.RemoveDeadCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,4,2"
+                                                                ToolTip="Cliquer pour retirer cette carte morte">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="Bd" Background="#FFFFFF" BorderBrush="#94A3B8" BorderThickness="1" CornerRadius="5" Width="28" Height="32">
+                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{Binding RankText}" FontWeight="Bold" FontSize="11.5" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding SuitSymbol}" FontSize="10" Foreground="{Binding SuitBrush}" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#DC2626" />
+                                                                            <Setter TargetName="Bd" Property="Background" Value="#FEF2F2" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
+                                                    Click="OpenEquitEDeadCardsPicker_Click"
+                                                    Visibility="{Binding CanAddDeadCard, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Ajouter des cartes mortes (jusqu'à 6 cartes via le sélecteur visuel)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="×" Padding="6,4" Height="32" FontWeight="Bold" Margin="0,0,0,2"
+                                                    Command="{Binding ClearDeadCardsCommand}"
+                                                    Visibility="{Binding HasDeadCards, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Effacer toutes les cartes mortes" />
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
 
@@ -1042,7 +1348,7 @@
                     <!-- Right Equit-E Panel: Real-time Editable 13x13 Matrix + Library -->
                     <StackPanel x:Name="EquitRightPanel" Grid.Row="0" Grid.Column="2">
                         <Border Style="{StaticResource DashboardCard}" Padding="12" Margin="0,0,0,12">
-                            <controls:InteractiveMatrixControl DataContext="{Binding ActivePlayerMatrix}" Height="410" />
+                            <controls:InteractiveMatrixControl DataContext="{Binding ActivePlayerMatrix}" Height="445" />
                         </Border>
 
                         <Border Style="{StaticResource DashboardCard}" Padding="12" MaxHeight="340">
@@ -1168,7 +1474,7 @@
         <Border Grid.Row="2" Style="{StaticResource DashboardCard}" Padding="12,7" Margin="0,10,0,0">
             <WrapPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,18,0" />
-                <TextBlock Text="Raccourcis : [1] Flop-E · [2] Equit-E · [Espace] Board aléatoire · [Échap] Réinitialiser · [Ctrl+Z/Y] Annuler/Rétablir"
+                <TextBlock Text="Raccourcis : [P] Flop-E ↔ Equit-E · [1–5] Filtres · [0] Désactiver filtre · [Espace] Board aléatoire · [Échap] Réinitialiser · [Ctrl+Z/Y] Annuler/Rétablir"
                            Foreground="{StaticResource TextMuted}"
                            FontSize="11"
                            VerticalAlignment="Center" />

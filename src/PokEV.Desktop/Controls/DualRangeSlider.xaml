@@ -1,0 +1,62 @@
+<UserControl x:Class="PokEV.Desktop.Controls.DualRangeSlider"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="22"
+             MinWidth="120"
+             Cursor="Hand">
+    <Grid x:Name="RootGrid"
+          Background="Transparent"
+          SizeChanged="RootGrid_SizeChanged"
+          MouseLeftButtonDown="RootGrid_MouseLeftButtonDown"
+          MouseMove="RootGrid_MouseMove"
+          MouseLeftButtonUp="RootGrid_MouseLeftButtonUp">
+        <Canvas x:Name="TrackCanvas" VerticalAlignment="Center" Height="22">
+            <!-- Track Segments: Red (left of Lower) | Green (Lower..Upper) | Blue (right of Upper) -->
+            <Border x:Name="RedSegment"
+                    Height="6"
+                    Canvas.Top="8"
+                    Canvas.Left="0"
+                    CornerRadius="3,0,0,3"
+                    Background="#EF4444" />
+            <Border x:Name="GreenSegment"
+                    Height="6"
+                    Canvas.Top="8"
+                    Background="#10B981" />
+            <Border x:Name="BlueSegment"
+                    Height="6"
+                    Canvas.Top="8"
+                    CornerRadius="0,3,3,0"
+                    Background="#3B82F6" />
+
+            <!-- Lower Handle (Red) -->
+            <Border x:Name="LowerThumb"
+                    Width="14"
+                    Height="14"
+                    CornerRadius="7"
+                    Background="#DC2626"
+                    BorderBrush="#FFFFFF"
+                    BorderThickness="2"
+                    Canvas.Top="4"
+                    ToolTip="Seuil bas (%) : exclut les mains trop fortes à gauche (zone rouge)">
+                <Border.Effect>
+                    <DropShadowEffect Color="#0F172A" BlurRadius="4" ShadowDepth="1" Opacity="0.28" />
+                </Border.Effect>
+            </Border>
+
+            <!-- Upper Handle (Blue) -->
+            <Border x:Name="UpperThumb"
+                    Width="14"
+                    Height="14"
+                    CornerRadius="7"
+                    Background="#2563EB"
+                    BorderBrush="#FFFFFF"
+                    BorderThickness="2"
+                    Canvas.Top="4"
+                    ToolTip="Seuil haut (%) : borne maximale des mains sélectionnées (zone verte)">
+                <Border.Effect>
+                    <DropShadowEffect Color="#0F172A" BlurRadius="4" ShadowDepth="1" Opacity="0.28" />
+                </Border.Effect>
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

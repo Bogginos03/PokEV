@@ -400,6 +400,382 @@ public static class PostflopAnalyzer
         return windows;
     }
 
+    /// <summary>
+    /// Computes the 9 cumulative River realization milestones from a 3-, 4-, or 5-card board.
+    /// Uses exact enumeration on 5-card rivers, 4-card turns, and small 3-card flop ranges;
+    /// falls back to parallel Monte Carlo for large flop ranges.
+    /// </summary>
+    public static IReadOnlyList<PreflopStatItem> AnalyzeRiverProjections(
+        HandRange range,
+        IReadOnlyList<Card> board,
+        IReadOnlyList<Card>? deadCards = null,
+        int monteCarloSamples = 25_000,
+        ulong? seed = null)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(board);
+        if (board.Count is < 3 or > 5)
+        {
+            throw new ArgumentException($"River projection requires 3, 4, or 5 board cards (got {board.Count}).", nameof(board));
+        }
+
+        var boardMask = CardMask.FromCards(board);
+        var deadMask = deadCards is { Count: > 0 } ? CardMask.FromCards(deadCards) : CardMask.Empty;
+        if (boardMask.Overlaps(deadMask))
+        {
+            throw new ArgumentException("Board cards and dead cards cannot overlap.");
+        }
+
+        var filtered = range.ApplyCardRemoval(boardMask | deadMask);
+        if (filtered.IsEmpty)
+        {
+            return BuildRiverProjectionItems(0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0);
+        }
+
+        ulong usedBase = (boardMask | deadMask).Bits;
+        int cardsToDeal = 5 - board.Count;
+
+        if (cardsToDeal == 0)
+        {
+            return ComputeRiverExactFrom5CardBoard(filtered, boardMask.Bits, board);
+        }
+
+        if (cardsToDeal == 1)
+        {
+            return ComputeRiverExactFrom4CardBoard(filtered, boardMask.Bits, usedBase, board);
+        }
+
+        // 3-card flop: exact when combos * C(rem, 2) <= 60,000 (~<= 60 combos)
+        int remCards = Card.DeckSize - BitOperations.PopCount(usedBase) - 2;
+        long runoutsPerCombo = (long)remCards * (remCards - 1) / 2;
+        if (filtered.Count * runoutsPerCombo <= 60_000)
+        {
+            return ComputeRiverExactFrom3CardBoard(filtered, boardMask.Bits, usedBase, board);
+        }
+
+        return ComputeRiverMonteCarloFrom3CardBoard(
+            filtered,
+            boardMask.Bits,
+            usedBase,
+            board,
+            monteCarloSamples,
+            seed ?? 0x9E3779B97F4A7C15UL);
+    }
+
+    /// <summary>
+    /// Applies Normal or Reverse category filtering combined with explicit combo inclusions/exclusions.
+    /// </summary>
+    public static HandRange ApplyCategoryAndComboFilter(
+        HandRange availableRange,
+        IReadOnlyList<PostflopCategoryResult> allCategories,
+        IReadOnlyCollection<string> selectedCategoryKeys,
+        bool isReverseMode,
+        IReadOnlySet<short>? includedComboIds = null,
+        IReadOnlySet<short>? excludedComboIds = null)
+    {
+        ArgumentNullException.ThrowIfNull(availableRange);
+        ArgumentNullException.ThrowIfNull(allCategories);
+        ArgumentNullException.ThrowIfNull(selectedCategoryKeys);
+
+        if (availableRange.IsEmpty)
+        {
+            return HandRange.Empty;
+        }
+
+        var categoryMatchIds = new HashSet<short>();
+        if (selectedCategoryKeys.Count > 0)
+        {
+            var keySet = selectedCategoryKeys is HashSet<string> hs
+                ? hs
+                : new HashSet<string>(selectedCategoryKeys, StringComparer.Ordinal);
+
+            foreach (var cat in allCategories)
+            {
+                if (!keySet.Contains(cat.Key)) continue;
+                foreach (var c in cat.MatchingCombos)
+                {
+                    categoryMatchIds.Add(c.Id);
+                }
+            }
+        }
+
+        bool hasCategories = selectedCategoryKeys.Count > 0;
+        bool hasIncluded = includedComboIds is { Count: > 0 };
+
+        return availableRange.Filter(wc =>
+        {
+            short id = wc.Combo.Id;
+
+            if (excludedComboIds is not null && excludedComboIds.Contains(id))
+            {
+                return false;
+            }
+
+            if (includedComboIds is not null && includedComboIds.Contains(id))
+            {
+                return true;
+            }
+
+            if (!hasCategories)
+            {
+                return isReverseMode || !hasIncluded;
+            }
+
+            bool inSelectedCat = categoryMatchIds.Contains(id);
+            return isReverseMode ? !inSelectedCat : inSelectedCat;
+        });
+    }
+
+    internal static IReadOnlyList<PreflopStatItem> BuildRiverProjectionItems(
+        double onePairPlusPct,
+        double topPairPlusPct,
+        double twoPairPlusPct,
+        double tripsPlusPct,
+        double straightPlusPct,
+        double flushPlusPct,
+        double fullPlusPct,
+        double quadsPlusPct,
+        double straightFlushPct,
+        double availableWeight)
+    {
+        double Pct(double v) => PercentageFormatter.ClampPercent(v);
+        double W(double pct) => Pct(pct) / 100.0 * availableWeight;
+
+        return
+        [
+            new("river_straight_flush", "Quinte Flush (River)", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", Pct(straightFlushPct), W(straightFlushPct)),
+            new("river_quads_plus", "Carré+ (River)", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", Pct(quadsPlusPct), W(quadsPlusPct)),
+            new("river_full_plus", "Full / Carré+ (River)", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", Pct(fullPlusPct), W(fullPlusPct)),
+            new("river_flush", "Couleur+ (River)", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", Pct(flushPlusPct), W(flushPlusPct)),
+            new("river_straight", "Quinte+ (River)", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", Pct(straightPlusPct), W(straightPlusPct)),
+            new("river_trips_plus", "Brelan+ (River)", "Probabilité d'avoir au moins un Brelan (Set ou Trips) d'ici la river.", "#D97706", Pct(tripsPlusPct), W(tripsPlusPct)),
+            new("river_two_pair_plus", "Double Paire+ (River)", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", Pct(twoPairPlusPct), W(twoPairPlusPct)),
+            new("river_top_pair_plus", "Top Paire+ (River)", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", Pct(topPairPlusPct), W(topPairPlusPct)),
+            new("river_one_pair_plus", "Paire ou mieux (River)", "Probabilité d'avoir au moins une paire à l'abattage (7 cartes).", "#0284C7", Pct(onePairPlusPct), W(onePairPlusPct))
+        ];
+    }
+
+    private static IReadOnlyList<PreflopStatItem> ComputeRiverExactFrom5CardBoard(
+        HandRange filtered,
+        ulong boardMask,
+        IReadOnlyList<Card> board)
+    {
+        int topBoardRank = 0;
+        for (int i = 0; i < board.Count; i++) topBoardRank = Math.Max(topBoardRank, (int)board[i].Rank);
+
+        double totalW = 0, one = 0, top = 0, two = 0, trips = 0, str = 0, fl = 0, full = 0, quads = 0, sf = 0;
+        foreach (var wc in filtered.CombosSpan)
+        {
+            AccumulateRiverSample(wc.Combo, boardMask, topBoardRank, wc.Weight,
+                ref totalW, ref one, ref top, ref two, ref trips, ref str, ref fl, ref full, ref quads, ref sf);
+        }
+
+        double Pct(double v) => totalW > 0 ? v / totalW * 100.0 : 0.0;
+        return BuildRiverProjectionItems(Pct(one), Pct(top), Pct(two), Pct(trips), Pct(str), Pct(fl), Pct(full), Pct(quads), Pct(sf), filtered.TotalWeight);
+    }
+
+    private static IReadOnlyList<PreflopStatItem> ComputeRiverExactFrom4CardBoard(
+        HandRange filtered,
+        ulong boardMask,
+        ulong usedBase,
+        IReadOnlyList<Card> board)
+    {
+        int baseTopRank = 0;
+        for (int i = 0; i < board.Count; i++) baseTopRank = Math.Max(baseTopRank, (int)board[i].Rank);
+
+        double totalW = 0, one = 0, top = 0, two = 0, trips = 0, str = 0, fl = 0, full = 0, quads = 0, sf = 0;
+        Span<int> deck = stackalloc int[Card.DeckSize];
+
+        foreach (var wc in filtered.CombosSpan)
+        {
+            ulong forbidden = usedBase | wc.RawMask;
+            int deckLen = 0;
+            ulong avail = (~forbidden) & CardMask.AllCardsBits;
+            while (avail != 0)
+            {
+                int idx = BitOperations.TrailingZeroCount(avail);
+                deck[deckLen++] = idx;
+                avail &= avail - 1;
+            }
+
+            for (int i = 0; i < deckLen; i++)
+            {
+                int rCard = deck[i];
+                int topRank = Math.Max(baseTopRank, rCard >> 2);
+                AccumulateRiverSample(wc.Combo, boardMask | (1UL << rCard), topRank, wc.Weight,
+                    ref totalW, ref one, ref top, ref two, ref trips, ref str, ref fl, ref full, ref quads, ref sf);
+            }
+        }
+
+        double Pct(double v) => totalW > 0 ? v / totalW * 100.0 : 0.0;
+        return BuildRiverProjectionItems(Pct(one), Pct(top), Pct(two), Pct(trips), Pct(str), Pct(fl), Pct(full), Pct(quads), Pct(sf), filtered.TotalWeight);
+    }
+
+    private static IReadOnlyList<PreflopStatItem> ComputeRiverExactFrom3CardBoard(
+        HandRange filtered,
+        ulong boardMask,
+        ulong usedBase,
+        IReadOnlyList<Card> board)
+    {
+        int baseTopRank = 0;
+        for (int i = 0; i < board.Count; i++) baseTopRank = Math.Max(baseTopRank, (int)board[i].Rank);
+
+        double totalW = 0, one = 0, top = 0, two = 0, trips = 0, str = 0, fl = 0, full = 0, quads = 0, sf = 0;
+        Span<int> deck = stackalloc int[Card.DeckSize];
+
+        foreach (var wc in filtered.CombosSpan)
+        {
+            ulong forbidden = usedBase | wc.RawMask;
+            int deckLen = 0;
+            ulong avail = (~forbidden) & CardMask.AllCardsBits;
+            while (avail != 0)
+            {
+                int idx = BitOperations.TrailingZeroCount(avail);
+                deck[deckLen++] = idx;
+                avail &= avail - 1;
+            }
+
+            for (int i = 0; i < deckLen - 1; i++)
+            {
+                int c3 = deck[i];
+                int top3 = Math.Max(baseTopRank, c3 >> 2);
+                ulong m3 = boardMask | (1UL << c3);
+                for (int j = i + 1; j < deckLen; j++)
+                {
+                    int c4 = deck[j];
+                    int topRank = Math.Max(top3, c4 >> 2);
+                    AccumulateRiverSample(wc.Combo, m3 | (1UL << c4), topRank, wc.Weight,
+                        ref totalW, ref one, ref top, ref two, ref trips, ref str, ref fl, ref full, ref quads, ref sf);
+                }
+            }
+        }
+
+        double Pct(double v) => totalW > 0 ? v / totalW * 100.0 : 0.0;
+        return BuildRiverProjectionItems(Pct(one), Pct(top), Pct(two), Pct(trips), Pct(str), Pct(fl), Pct(full), Pct(quads), Pct(sf), filtered.TotalWeight);
+    }
+
+    private static IReadOnlyList<PreflopStatItem> ComputeRiverMonteCarloFrom3CardBoard(
+        HandRange filtered,
+        ulong boardMask,
+        ulong usedBase,
+        IReadOnlyList<Card> board,
+        int samples,
+        ulong seed)
+    {
+        int baseTopRank = 0;
+        for (int i = 0; i < board.Count; i++) baseTopRank = Math.Max(baseTopRank, (int)board[i].Rank);
+
+        var combos = filtered.CombosSpan.ToArray();
+        var cumWeights = new double[combos.Length];
+        double totalWeightSum = 0.0;
+        for (int i = 0; i < combos.Length; i++)
+        {
+            totalWeightSum += combos[i].Weight;
+            cumWeights[i] = totalWeightSum;
+        }
+
+        int[] availDeck = new int[Card.DeckSize];
+        int baseLen = 0;
+        ulong availBase = (~usedBase) & CardMask.AllCardsBits;
+        while (availBase != 0)
+        {
+            int idx = BitOperations.TrailingZeroCount(availBase);
+            availDeck[baseLen++] = idx;
+            availBase &= availBase - 1;
+        }
+
+        int workerCount = Math.Min(Environment.ProcessorCount, samples);
+        double totalW = 0, one = 0, top = 0, two = 0, trips = 0, str = 0, fl = 0, full = 0, quads = 0, sf = 0;
+        object mergeLock = new();
+
+        Parallel.For(0, workerCount, wIdx =>
+        {
+            int start = (int)((long)wIdx * samples / workerCount);
+            int end = (int)((long)(wIdx + 1) * samples / workerCount);
+            int count = end - start;
+            if (count <= 0) return;
+
+            var rng = new Random(HashCode.Combine(seed, wIdx));
+            double lTot = 0, lOne = 0, lTop = 0, lTwo = 0, lTrips = 0, lStr = 0, lFl = 0, lFull = 0, lQuads = 0, lSf = 0;
+
+            for (int s = 0; s < count; s++)
+            {
+                double target = rng.NextDouble() * totalWeightSum;
+                int idx = Array.BinarySearch(cumWeights, target);
+                if (idx < 0) idx = ~idx;
+                if (idx >= combos.Length) idx = combos.Length - 1;
+
+                var combo = combos[idx].Combo;
+                ulong forbidden = combo.RawMask;
+
+                int c3;
+                do { c3 = availDeck[rng.Next(baseLen)]; } while ((forbidden & (1UL << c3)) != 0);
+                forbidden |= 1UL << c3;
+
+                int c4;
+                do { c4 = availDeck[rng.Next(baseLen)]; } while ((forbidden & (1UL << c4)) != 0);
+
+                int topRank = Math.Max(baseTopRank, Math.Max(c3 >> 2, c4 >> 2));
+                AccumulateRiverSample(combo, boardMask | (1UL << c3) | (1UL << c4), topRank, 1.0,
+                    ref lTot, ref lOne, ref lTop, ref lTwo, ref lTrips, ref lStr, ref lFl, ref lFull, ref lQuads, ref lSf);
+            }
+
+            lock (mergeLock)
+            {
+                totalW += lTot;
+                one += lOne; top += lTop; two += lTwo; trips += lTrips;
+                str += lStr; fl += lFl; full += lFull; quads += lQuads; sf += lSf;
+            }
+        });
+
+        double Pct(double v) => totalW > 0 ? v / totalW * 100.0 : 0.0;
+        return BuildRiverProjectionItems(Pct(one), Pct(top), Pct(two), Pct(trips), Pct(str), Pct(fl), Pct(full), Pct(quads), Pct(sf), filtered.TotalWeight);
+    }
+
+    internal static void AccumulateRiverSample(
+        Combo hero,
+        ulong fullBoardMask,
+        int topBoardRank,
+        double weight,
+        ref double totalW,
+        ref double onePairPlus,
+        ref double topPairPlus,
+        ref double twoPairPlus,
+        ref double tripsPlus,
+        ref double straightPlus,
+        ref double flushPlus,
+        ref double fullPlus,
+        ref double quadsPlus,
+        ref double sfCount)
+    {
+        int score = HandEvaluator.EvaluateMaskUnchecked(hero.RawMask | fullBoardMask);
+        var cat = (HandCategory)(score >> HandEvaluation.CategoryShift);
+
+        totalW += weight;
+        if (cat >= HandCategory.OnePair) onePairPlus += weight;
+        if (cat >= HandCategory.TwoPair)
+        {
+            twoPairPlus += weight;
+            topPairPlus += weight;
+        }
+        else if (cat == HandCategory.OnePair)
+        {
+            if ((hero.IsPair && (int)hero.Card1.Rank > topBoardRank) ||
+                (int)hero.Card1.Rank == topBoardRank ||
+                (int)hero.Card2.Rank == topBoardRank)
+            {
+                topPairPlus += weight;
+            }
+        }
+
+        if (cat >= HandCategory.ThreeOfAKind) tripsPlus += weight;
+        if (cat >= HandCategory.Straight) straightPlus += weight;
+        if (cat >= HandCategory.Flush) flushPlus += weight;
+        if (cat >= HandCategory.FullHouse) fullPlus += weight;
+        if (cat >= HandCategory.FourOfAKind) quadsPlus += weight;
+        if (cat >= HandCategory.StraightFlush) sfCount += weight;
+    }
+
     private sealed class BucketAccumulator(string key, string label, string tooltip, string colorHex)
     {
         private readonly List<Combo> _combos = [];

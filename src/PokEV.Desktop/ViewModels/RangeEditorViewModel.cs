@@ -232,8 +232,8 @@ public sealed class MatrixCellViewModel : ObservableObject
         {
             string kind = IsPair ? "Paire" : (IsSuited ? "Suited" : "Offsuit");
             return IsSelected
-                ? $"{Label} ({kind}) : {ActiveCombos}/{MaxCombos} combos · fréquence {PercentageFormatter.Format(AverageWeight * 100.0)}\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+"
-                : $"{Label} ({kind}) : 0/{MaxCombos} combos\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+";
+                ? $"{Label} · {kind} : {ActiveCombos}/{MaxCombos} combos · fréquence {PercentageFormatter.Format(AverageWeight * 100.0)}\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+"
+                : $"{Label} · {kind} : 0/{MaxCombos} combos\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+";
         }
     }
 
@@ -275,7 +275,7 @@ public sealed class RangeEditorViewModel : ObservableObject
     private bool _suppressMatrixCallback;
     private string _saveName = string.Empty;
     private string _saveCategory = "Mes ranges";
-    private string _statusMessage = "Clic gauche : peindre · Ctrl + survol/clic (↖) : plage X+ · Curseur 0–100% · Ctrl+Z / Ctrl+Y : annuler / rétablir.";
+    private string _statusMessage = "Clic gauche : peindre · Ctrl + survol/clic : plage X+ · Curseur 0–100% · Ctrl+Z / Ctrl+Y : annuler / rétablir.";
 
     public RangeEditorViewModel(
         string initialRangeText,

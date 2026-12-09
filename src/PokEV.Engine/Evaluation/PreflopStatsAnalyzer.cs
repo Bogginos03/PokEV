@@ -81,25 +81,25 @@ public static class PreflopStatsAnalyzer
 
         var flopItems = new List<PreflopStatItem>
         {
-            new("top_pair_plus", "Top Paire+", "Top paire ou mieux au flop (inclut Overpair, Double Paire, Brelan+).", "#2563EB", flopMetrics.TopPairPlusPct),
-            new("any_pair", "Paire faite (toute paire+)", "Touche une paire ou mieux au flop (ou pocket paire conservée).", "#0284C7", flopMetrics.AnyPairPlusPct),
+            new("top_pair_plus", "Top Paire+", "Top paire ou mieux au flop : inclut Overpair, Double Paire, Brelan+.", "#2563EB", flopMetrics.TopPairPlusPct),
+            new("any_pair", "Paire faite", "Touche une paire ou mieux au flop ou pocket paire conservée.", "#0284C7", flopMetrics.AnyPairPlusPct),
             new("two_pair_plus", "Double Paire / Brelan+", "Touche Double Paire, Brelan, Quinte, Couleur, Full ou Carré au flop.", "#9333EA", flopMetrics.TwoPairPlusPct),
-            new("flush_draw", "Tirage Couleur (Flush Draw)", "4 cartes de la même couleur au flop (ou couleur faite).", "#0D9488", flopMetrics.FlushDrawPct),
-            new("straight_draw", "Tirage Quinte (OESD / GS)", "Tirage quinte bilatéral (8 outs) ou ventrale (4 outs) au flop.", "#D97706", flopMetrics.StraightDrawPct),
-            new("air", "Air (sans jeu ni tirage)", "Aucune paire faite ni tirage couleur/quinte au flop.", "#64748B", flopMetrics.AirPct)
+            new("flush_draw", "Tirage Couleur", "4 cartes de la même couleur au flop ou couleur faite.", "#0D9488", flopMetrics.FlushDrawPct),
+            new("straight_draw", "Tirage Quinte", "Tirage quinte bilatéral 8 outs ou ventrale 4 outs au flop.", "#D97706", flopMetrics.StraightDrawPct),
+            new("air", "Air", "Aucune paire faite ni tirage couleur ou quinte au flop.", "#64748B", flopMetrics.AirPct)
         };
 
         var riverItems = new List<PreflopStatItem>
         {
-            new("river_straight_flush", "Quinte Flush (River)", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", riverMetrics.StraightFlushPct, riverMetrics.StraightFlushPct / 100.0 * filtered.TotalWeight),
-            new("river_quads_plus", "Carré+ (River)", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", riverMetrics.QuadsPlusPct, riverMetrics.QuadsPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_full_plus", "Full / Carré+ (River)", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", riverMetrics.FullPlusPct, riverMetrics.FullPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_flush", "Couleur+ (River)", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", riverMetrics.FlushPlusPct, riverMetrics.FlushPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_straight", "Quinte+ (River)", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", riverMetrics.StraightPlusPct, riverMetrics.StraightPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_trips_plus", "Brelan+ (River)", "Probabilité d'avoir au moins un Brelan (Set ou Trips) d'ici la river.", "#D97706", riverMetrics.TripsPlusPct, riverMetrics.TripsPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_two_pair_plus", "Double Paire+ (River)", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", riverMetrics.TwoPairPlusPct, riverMetrics.TwoPairPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_top_pair_plus", "Top Paire+ (River)", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", riverMetrics.TopPairPlusPct, riverMetrics.TopPairPlusPct / 100.0 * filtered.TotalWeight),
-            new("river_one_pair_plus", "Paire ou mieux (River)", "Probabilité d'avoir au moins une paire à l'abattage (7 cartes).", "#0284C7", riverMetrics.OnePairPlusPct, riverMetrics.OnePairPlusPct / 100.0 * filtered.TotalWeight)
+            new("river_straight_flush", "Quinte Flush", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", riverMetrics.StraightFlushPct, riverMetrics.StraightFlushPct / 100.0 * filtered.TotalWeight),
+            new("river_quads_plus", "Carré+", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", riverMetrics.QuadsPlusPct, riverMetrics.QuadsPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_full_plus", "Full / Carré+", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", riverMetrics.FullPlusPct, riverMetrics.FullPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_flush", "Couleur+", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", riverMetrics.FlushPlusPct, riverMetrics.FlushPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_straight", "Quinte+", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", riverMetrics.StraightPlusPct, riverMetrics.StraightPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_trips_plus", "Brelan+", "Probabilité d'avoir au moins un Brelan Set ou Trips d'ici la river.", "#D97706", riverMetrics.TripsPlusPct, riverMetrics.TripsPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_two_pair_plus", "Double Paire+", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", riverMetrics.TwoPairPlusPct, riverMetrics.TwoPairPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_top_pair_plus", "Top Paire+", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", riverMetrics.TopPairPlusPct, riverMetrics.TopPairPlusPct / 100.0 * filtered.TotalWeight),
+            new("river_one_pair_plus", "Paire ou mieux", "Probabilité d'avoir au moins une paire à l'abattage sur 7 cartes.", "#0284C7", riverMetrics.OnePairPlusPct, riverMetrics.OnePairPlusPct / 100.0 * filtered.TotalWeight)
         };
 
         var flopMadeHands = new List<PostflopCategoryResult>(PostflopAnalyzer.MadeDefinitions.Length);

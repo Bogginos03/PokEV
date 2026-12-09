@@ -197,7 +197,7 @@ public sealed class PlayerSlotViewModel : ObservableObject
             if (IsAutoMode) return $"Auto · {SelectedPosition} {ShortenAction(SelectedAction)}";
             if (_isModifiedAuto && !string.IsNullOrEmpty(_autoOriginLabel))
             {
-                return $"{_autoOriginLabel} (Personnalisé)";
+                return $"{_autoOriginLabel} · Personnalisé";
             }
 
             return "Personnalisé";
@@ -290,14 +290,14 @@ public sealed class PlayerSlotViewModel : ObservableObject
 
             if (_parsedRange.IsEmpty)
             {
-                return "0 combo (vide)";
+                return "0 combo";
             }
 
             double pct = PercentageFormatter.ClampPercent(_parsedRange.TotalWeight / Combo.TotalCombos * 100.0);
             string pctText = PercentageFormatter.Format(pct);
             return _availableCombosAfterRemoval != _parsedRange.Count
-                ? $"{_parsedRange.Count:N0} → {_availableCombosAfterRemoval:N0} combos ({pctText})"
-                : $"{_parsedRange.Count:N0} combos ({pctText})";
+                ? $"{_parsedRange.Count:N0} → {_availableCombosAfterRemoval:N0} combos · {pctText}"
+                : $"{_parsedRange.Count:N0} combos · {pctText}";
         }
     }
 

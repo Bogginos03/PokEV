@@ -139,8 +139,8 @@ public sealed class UnifiedCardPickerViewModel : ObservableObject
 
     public string HelperHint =>
         _fifoReplace
-            ? "Cliquez sur une nouvelle carte quand 2 cartes sont déjà choisies pour remplacer automatiquement la plus ancienne (sans effacer)."
-            : "Les cartes déjà assignées ailleurs (J1, J2, Board) sont grisées et marquées pour éviter tout doublon.";
+            ? "Cliquez sur une nouvelle carte quand 2 cartes sont déjà choisies pour remplacer automatiquement la plus ancienne."
+            : "Les cartes déjà assignées ailleurs sont grisées et marquées pour éviter tout doublon.";
 
     private void ToggleCard(DeckCardViewModel? vm)
     {

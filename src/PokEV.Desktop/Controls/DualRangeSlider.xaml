@@ -37,7 +37,7 @@
                     BorderBrush="#FFFFFF"
                     BorderThickness="2"
                     Canvas.Top="4"
-                    ToolTip="Seuil bas (%) : exclut les mains trop fortes à gauche (zone rouge)">
+                    ToolTip="Seuil bas : exclut les mains trop fortes à gauche en zone rouge">
                 <Border.Effect>
                     <DropShadowEffect Color="#0F172A" BlurRadius="4" ShadowDepth="1" Opacity="0.28" />
                 </Border.Effect>
@@ -52,7 +52,7 @@
                     BorderBrush="#FFFFFF"
                     BorderThickness="2"
                     Canvas.Top="4"
-                    ToolTip="Seuil haut (%) : borne maximale des mains sélectionnées (zone verte)">
+                    ToolTip="Seuil haut : borne maximale des mains sélectionnées en zone verte">
                 <Border.Effect>
                     <DropShadowEffect Color="#0F172A" BlurRadius="4" ShadowDepth="1" Opacity="0.28" />
                 </Border.Effect>

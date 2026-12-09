@@ -20,9 +20,9 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding UndoCommand}" Content="↶" Padding="7,3" Margin="4,0,3,0"
-                        ToolTip="Annuler la dernière modification (Ctrl+Z)" FontWeight="Bold" />
+                        ToolTip="Annuler la dernière modification · Ctrl+Z" FontWeight="Bold" />
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RedoCommand}" Content="↷" Padding="7,3" Margin="0,0,6,0"
-                        ToolTip="Rétablir la modification (Ctrl+Y)" FontWeight="Bold" />
+                        ToolTip="Rétablir la modification · Ctrl+Y" FontWeight="Bold" />
                 <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="5" Padding="8,3">
                     <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#047857" />
                 </Border>
@@ -74,13 +74,19 @@
         </Grid>
 
         <!-- Row 3: 13x13 Interactive Grid + Shift-Copy Arrow Overlay + Ctrl Directional SVG Overlay -->
-        <Grid x:Name="MatrixHostGrid" Grid.Row="3" ClipToBounds="True" Background="Transparent" PreviewMouseWheel="MatrixGrid_PreviewMouseWheel">
+        <Grid x:Name="MatrixHostGrid" Grid.Row="3" ClipToBounds="True" Background="Transparent"
+              PreviewMouseLeftButtonDown="MatrixHostGrid_PreviewMouseLeftButtonDown"
+              PreviewMouseRightButtonDown="MatrixHostGrid_PreviewMouseRightButtonDown"
+              PreviewMouseLeftButtonUp="Control_MouseUp"
+              PreviewMouseRightButtonUp="Control_MouseUp"
+              PreviewMouseMove="MatrixGrid_PreviewMouseMove"
+              PreviewMouseWheel="MatrixGrid_PreviewMouseWheel"
+              MouseLeave="MatrixGrid_MouseLeave"
+              LostMouseCapture="MatrixHostGrid_LostMouseCapture">
             <ItemsControl x:Name="MatrixGrid"
                           ItemsSource="{Binding Cells}"
                           MinHeight="270"
-                          Background="Transparent"
-                          MouseLeave="MatrixGrid_MouseLeave"
-                          PreviewMouseMove="MatrixGrid_PreviewMouseMove">
+                          Background="Transparent">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="13" Columns="13" />
@@ -97,8 +103,6 @@
                                 Margin="0.8"
                                 ClipToBounds="True"
                                 ToolTip="{Binding TooltipText}"
-                                MouseLeftButtonDown="Cell_MouseLeftButtonDown"
-                                MouseRightButtonDown="Cell_MouseRightButtonDown"
                                 MouseEnter="Cell_MouseEnter">
                             <Grid>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -172,18 +176,18 @@
             </Canvas>
         </Grid>
 
-        <!-- Row 4: Quick-Add Buttons (Tout, Pocket Pairs, Broadway, Suited, Vider) + Discrete Hints -->
+        <!-- Row 4: Quick-Add Buttons + Discrete Hints -->
         <StackPanel Grid.Row="4" Margin="0,8,0,0">
             <WrapPanel IsEnabled="{Binding CanEdit}" Margin="0,0,0,5">
                 <TextBlock Text="Ajout rapide :" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,3" />
                 <Button Style="{StaticResource SecondaryButton}" Content="Tout" Command="{Binding SelectAllCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
-                        ToolTip="Sélectionner toutes les 1326 combinaisons (100 %)" />
+                        ToolTip="Sélectionner toutes les 1326 combinaisons · 100 %" />
                 <Button Style="{StaticResource ChipButton}" Content="Pocket Pairs" Command="{Binding AddPocketPairsCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
-                        ToolTip="Ajouter toutes les paires servies (AA–22)" />
+                        ToolTip="Ajouter toutes les paires servies · AA–22" />
                 <Button Style="{StaticResource ChipButton}" Content="Broadway" Command="{Binding AddBroadwayCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
-                        ToolTip="Ajouter toutes les mains Broadway (TT+, AT+, KT+, QT+, JT)" />
+                        ToolTip="Ajouter toutes les mains Broadway" />
                 <Button Style="{StaticResource ChipButton}" Content="Suited" Command="{Binding AddSuitedCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
-                        ToolTip="Ajouter toutes les mains assorties (suited)" />
+                        ToolTip="Ajouter toutes les mains assorties" />
                 <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,0,3"
                         ToolTip="Vider la matrice" />
             </WrapPanel>

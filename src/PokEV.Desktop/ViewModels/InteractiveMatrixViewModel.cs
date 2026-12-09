@@ -22,10 +22,10 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private HandRange _editableBaseRange = HandRange.Empty;
     private string _currentRangeText = string.Empty;
     private string _title = "Matrice 13×13";
-    private string _summaryText = "0 combos (0.000 %)";
-    private string _pairsStat = "0 (0.000 %)";
-    private string _suitedStat = "0 (0.000 %)";
-    private string _offsuitStat = "0 (0.000 %)";
+    private string _summaryText = "0 combos · 0.000 %";
+    private string _pairsStat = "0 · 0.000 %";
+    private string _suitedStat = "0 · 0.000 %";
+    private string _offsuitStat = "0 · 0.000 %";
     private double _brushWeightPercent = 100.0;
     private double _strengthMinPercent;
     private double _strengthMaxPercent = 20.0;
@@ -37,6 +37,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private bool _suppressSliderCallback;
     private bool _isReadOnlyOverlay;
     private bool _isFilterPaintMode;
+    private bool _isDragPainting;
     private Action<MatrixCellViewModel, bool, bool>? _onFilterPaint;
 
     public InteractiveMatrixViewModel()
@@ -67,6 +68,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     }
 
     public event Action<MatrixCellViewModel?>? HoveredCellChanged;
+    public event Action? PaintStrokeCompleted;
+
+    public bool IsDragPainting => _isDragPainting;
 
     public ObservableCollection<MatrixCellViewModel> Cells { get; }
 
@@ -265,9 +269,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             else { oCount++; oW += wc.Weight; }
         }
 
-        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
-        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
-        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
+        PairsStat = $"{pCount} · {PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)}";
+        SuitedStat = $"{sCount} · {PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)}";
+        OffsuitStat = $"{oCount} · {PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)}";
 
         // Group cell combos to determine dominant color or dimmed gray
         var cellComboCounts = new Dictionary<(int Row, int Col), int[]>();
@@ -350,6 +354,8 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     {
         if (IsReadOnlyOverlay || cell.IsOutOfRangeFilterDisabled) return;
 
+        _isDragPainting = true;
+
         if (IsFilterPaintMode && _onFilterPaint is not null)
         {
             _onFilterPaint(cell, erase, true);
@@ -387,12 +393,20 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
     public void EndCellPaint()
     {
+        bool wasDragging = _isDragPainting;
+        _isDragPainting = false;
+
         if (_pendingUndoSnapshot is not null && !string.Equals(_pendingUndoSnapshot, _currentRangeText, StringComparison.Ordinal))
         {
             PushUndo(_pendingUndoSnapshot);
         }
 
         _pendingUndoSnapshot = null;
+
+        if (wasDragging)
+        {
+            PaintStrokeCompleted?.Invoke();
+        }
     }
 
     public void SelectPlusFromCell(MatrixCellViewModel cell)
@@ -657,9 +671,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             else { oCount++; oW += wc.Weight; }
         }
 
-        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
-        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
-        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
+        PairsStat = $"{pCount} · {PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)}";
+        SuitedStat = $"{sCount} · {PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)}";
+        OffsuitStat = $"{oCount} · {PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)}";
 
         var matrix = HandMatrix.FromRange(range);
         for (int r = 0; r < HandMatrix.Size; r++)

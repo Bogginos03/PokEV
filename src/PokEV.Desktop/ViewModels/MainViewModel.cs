@@ -33,7 +33,7 @@ public sealed class SavedRangeItemViewModel
             var parsed = RangeParser.Parse(model.RangeText);
             ComboCount = parsed.Count;
             double pct = PercentageFormatter.ClampPercent(parsed.TotalWeight / Combo.TotalCombos * 100.0);
-            SummaryText = $"{parsed.Count} combos ({PercentageFormatter.Format(pct)})";
+            SummaryText = $"{parsed.Count} combos · {PercentageFormatter.Format(pct)}";
         }
         catch
         {
@@ -93,6 +93,13 @@ public sealed class MainViewModel : ObservableObject
 
         ActivePlayerMatrix = new InteractiveMatrixViewModel();
         ActivePlayerMatrix.AttachEditorTarget(OnActivePlayerMatrixEdited);
+        ActivePlayerMatrix.PaintStrokeCompleted += () =>
+        {
+            if (AutoCalculate)
+            {
+                _ = CalculateEquityAsync();
+            }
+        };
         Postflop = new PostflopAnalyzerViewModel();
 
         PresetCategories =
@@ -369,7 +376,7 @@ public sealed class MainViewModel : ObservableObject
     public string DeadCardsSummaryText =>
         DeadCardsList.Count == 0
             ? "Cartes mortes : aucune"
-            : $"Cartes mortes ({DeadCardsList.Count}) : {string.Join(" ", DeadCardsList)}";
+            : $"Cartes mortes · {DeadCardsList.Count} : {string.Join(" ", DeadCardsList)}";
 
     public string BoardError { get => _boardError; private set => SetProperty(ref _boardError, value); }
     public bool AutoCalculate { get => _autoCalculate; set => SetProperty(ref _autoCalculate, value); }
@@ -529,7 +536,7 @@ public sealed class MainViewModel : ObservableObject
             }
 
             string modeLabel = result.Mode == CalculationMode.Exact
-                ? "Énumération exacte (< 50 000 runouts)"
+                ? "Énumération exacte · moins de 50 000 runouts"
                 : "Simulation Monte Carlo";
 
             StatusText = $"{FormatSummaryLabel} · {modeLabel} · {result.RunoutsEvaluated:N0} runouts · {sw.ElapsedMilliseconds} ms";
@@ -560,7 +567,7 @@ public sealed class MainViewModel : ObservableObject
         ActivePlayerMatrix.DisplayEditableRange(
             SelectedPlayer.ParsedRange,
             newRangeText,
-            $"Aperçu — {SelectedPlayer.DisplayName} ({SelectedPlayer.ModeBadgeText})",
+            $"Aperçu — {SelectedPlayer.DisplayName} · {SelectedPlayer.ModeBadgeText}",
             recordHistory: false);
     }
 
@@ -572,7 +579,7 @@ public sealed class MainViewModel : ObservableObject
             UpdateActivePlayerPreview(resetHistory: false);
         }
 
-        if (AutoCalculate)
+        if (AutoCalculate && !ActivePlayerMatrix.IsDragPainting)
         {
             _ = CalculateEquityAsync();
         }
@@ -730,7 +737,7 @@ public sealed class MainViewModel : ObservableObject
         ActivePlayerMatrix.DisplayEditableRange(
             SelectedPlayer.ParsedRange,
             SelectedPlayer.RangeText,
-            $"Matrice — {SelectedPlayer.DisplayName} ({SelectedPlayer.ModeBadgeText})",
+            $"Matrice — {SelectedPlayer.DisplayName} · {SelectedPlayer.ModeBadgeText}",
             recordHistory: false);
     }
 

@@ -61,10 +61,10 @@ public static class PostflopAnalyzer
         ("straight_flush", "Quinte Flush", "Suite de 5 cartes de la même couleur.", "#DB2777"),
         ("quads", "Carré", "Quatre cartes de même rang.", "#9333EA"),
         ("full_house", "Full House", "Un brelan accompagné d'une paire.", "#7C3AED"),
-        ("flush", "Couleur (Flush)", "Cinq cartes de la même enseigne.", "#6366F1"),
-        ("straight", "Quinte (Straight)", "Cinq cartes qui se suivent.", "#EA580C"),
-        ("set", "Brelan (Set)", "Paire en main touchant une carte du board (très dissimulé).", "#D97706"),
-        ("trips", "Brelan (Trips)", "Une carte en main combinée avec une paire sur le board.", "#CA8A04"),
+        ("flush", "Couleur", "Cinq cartes de la même enseigne.", "#6366F1"),
+        ("straight", "Quinte", "Cinq cartes qui se suivent.", "#EA580C"),
+        ("set", "Brelan Set", "Paire en main touchant une carte du board.", "#D97706"),
+        ("trips", "Brelan Trips", "Une carte en main combinée avec une paire sur le board.", "#CA8A04"),
         ("two_pair", "Double Paire", "Deux paires distinctes.", "#059669"),
         ("overpair", "Overpair", "Paire en main supérieure à la plus haute carte du board.", "#0284C7"),
         ("top_pair", "Top Paire", "Paire formée avec la carte la plus haute du board.", "#2563EB"),
@@ -75,12 +75,12 @@ public static class PostflopAnalyzer
 
     internal static readonly (string Key, string Label, string Tooltip, string Color)[] DrawDefinitions =
     [
-        ("flush_draw", "Tirage Couleur (FD)", "Flush Draw : 4 cartes de la même couleur (9 outs pour toucher couleur).", "#0D9488"),
-        ("oesd", "Tirage Quinte Bilatéral (OESD)", "Open-Ended Straight Draw : tirage suite ouvert par les deux bouts (8 outs).", "#D97706"),
-        ("gutshot", "Tirage Quinte Ventrale (GS)", "Gutshot : tirage suite intérieur nécessitant 1 rang précis (4 outs).", "#EAB308"),
-        ("combo_draw", "Combo Draw (FD + Quinte)", "Main combinant tirage couleur et tirage quinte (12 à 15+ outs).", "#DB2777"),
-        ("backdoor_fd", "Backdoor Couleur (BDFD)", "3 cartes d'une couleur au flop : nécessite turn et river assortis.", "#14B8A6"),
-        ("overcards", "2 Overcards (sans paire)", "Deux cartes en main supérieures à la plus haute carte du board (6 outs).", "#64748B")
+        ("flush_draw", "Tirage Couleur", "Flush Draw : 4 cartes de la même couleur, 9 outs.", "#0D9488"),
+        ("oesd", "Tirage Quinte Bilatéral", "Open-Ended Straight Draw : tirage suite ouvert par les deux bouts, 8 outs.", "#D97706"),
+        ("gutshot", "Tirage Quinte Ventrale", "Gutshot : tirage suite intérieur nécessitant 1 rang précis, 4 outs.", "#EAB308"),
+        ("combo_draw", "Combo Draw", "Main combinant tirage couleur et tirage quinte, 12 à 15+ outs.", "#DB2777"),
+        ("backdoor_fd", "Backdoor Couleur", "3 cartes d'une couleur au flop : nécessite turn et river assortis.", "#14B8A6"),
+        ("overcards", "2 Overcards", "Deux cartes en main supérieures à la plus haute carte du board, 6 outs.", "#64748B")
     ];
 
     internal readonly record struct DrawFlags(
@@ -543,15 +543,15 @@ public static class PostflopAnalyzer
 
         return
         [
-            new("river_straight_flush", "Quinte Flush (River)", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", Pct(straightFlushPct), W(straightFlushPct)),
-            new("river_quads_plus", "Carré+ (River)", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", Pct(quadsPlusPct), W(quadsPlusPct)),
-            new("river_full_plus", "Full / Carré+ (River)", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", Pct(fullPlusPct), W(fullPlusPct)),
-            new("river_flush", "Couleur+ (River)", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", Pct(flushPlusPct), W(flushPlusPct)),
-            new("river_straight", "Quinte+ (River)", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", Pct(straightPlusPct), W(straightPlusPct)),
-            new("river_trips_plus", "Brelan+ (River)", "Probabilité d'avoir au moins un Brelan (Set ou Trips) d'ici la river.", "#D97706", Pct(tripsPlusPct), W(tripsPlusPct)),
-            new("river_two_pair_plus", "Double Paire+ (River)", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", Pct(twoPairPlusPct), W(twoPairPlusPct)),
-            new("river_top_pair_plus", "Top Paire+ (River)", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", Pct(topPairPlusPct), W(topPairPlusPct)),
-            new("river_one_pair_plus", "Paire ou mieux (River)", "Probabilité d'avoir au moins une paire à l'abattage (7 cartes).", "#0284C7", Pct(onePairPlusPct), W(onePairPlusPct))
+            new("river_straight_flush", "Quinte Flush", "Probabilité de terminer avec une Quinte Flush d'ici la river.", "#DB2777", Pct(straightFlushPct), W(straightFlushPct)),
+            new("river_quads_plus", "Carré+", "Probabilité de terminer avec un Carré ou mieux d'ici la river.", "#9333EA", Pct(quadsPlusPct), W(quadsPlusPct)),
+            new("river_full_plus", "Full / Carré+", "Probabilité de toucher Full House, Carré ou Quinte Flush d'ici la river.", "#7C3AED", Pct(fullPlusPct), W(fullPlusPct)),
+            new("river_flush", "Couleur+", "Probabilité de compléter une Couleur ou mieux d'ici la river.", "#6366F1", Pct(flushPlusPct), W(flushPlusPct)),
+            new("river_straight", "Quinte+", "Probabilité de compléter une Quinte ou mieux d'ici la river.", "#EA580C", Pct(straightPlusPct), W(straightPlusPct)),
+            new("river_trips_plus", "Brelan+", "Probabilité d'avoir au moins un Brelan Set ou Trips d'ici la river.", "#D97706", Pct(tripsPlusPct), W(tripsPlusPct)),
+            new("river_two_pair_plus", "Double Paire+", "Probabilité de faire Double Paire ou mieux d'ici la river.", "#059669", Pct(twoPairPlusPct), W(twoPairPlusPct)),
+            new("river_top_pair_plus", "Top Paire+", "Probabilité de terminer avec Top Paire ou mieux d'ici la river.", "#2563EB", Pct(topPairPlusPct), W(topPairPlusPct)),
+            new("river_one_pair_plus", "Paire ou mieux", "Probabilité d'avoir au moins une paire à l'abattage sur 7 cartes.", "#0284C7", Pct(onePairPlusPct), W(onePairPlusPct))
         ];
     }
 

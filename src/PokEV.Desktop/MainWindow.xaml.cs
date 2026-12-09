@@ -13,13 +13,15 @@ public partial class MainWindow : Window
     private const double CompactBreakpointWidth = 1040.0;
     private readonly MainViewModel _viewModel;
     private bool _isDraggingCategories;
+    private Point? _lastCategoryDragPos;
+    private readonly HashSet<string> _dragToggledCategoryKeys = new(StringComparer.Ordinal);
 
     public MainWindow()
     {
         InitializeComponent();
         _viewModel = new MainViewModel();
         DataContext = _viewModel;
-        PreviewMouseLeftButtonUp += (_, _) => _isDraggingCategories = false;
+        PreviewMouseLeftButtonUp += (_, _) => EndCategoryDrag();
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -58,6 +60,39 @@ public partial class MainWindow : Window
             EquitBottomRow.Height = new GridLength(0);
             Grid.SetRow(EquitRightPanel, 0);
             Grid.SetColumn(EquitRightPanel, 2);
+        }
+
+        UpdatePieChartMatchedHeight();
+    }
+
+    private void FlopLeftColumn_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdatePieChartMatchedHeight();
+    }
+
+    private void UpdatePieChartMatchedHeight()
+    {
+        if (FlopLeftColumn is null || FlopMatrixControl is null || FlopPieChart is null)
+        {
+            return;
+        }
+
+        if (_viewModel.IsCompactLayout || FlopLeftColumn.ActualHeight < 300)
+        {
+            FlopPieChart.Width = 280;
+            FlopPieChart.Height = 280;
+            return;
+        }
+
+        // FlopRightPanel padding (24) + gap (8) + PieCard padding (16) + header (~22) = ~70px vertical overhead
+        double matrixH = FlopMatrixControl.ActualHeight > 100 ? FlopMatrixControl.ActualHeight : FlopMatrixControl.Height;
+        double availableForPie = Math.Floor(FlopLeftColumn.ActualHeight - matrixH - 70.0);
+        double targetSize = Math.Clamp(availableForPie, 170.0, 380.0);
+
+        if (Math.Abs(FlopPieChart.Width - targetSize) >= 1.5)
+        {
+            FlopPieChart.Width = targetSize;
+            FlopPieChart.Height = targetSize;
         }
     }
 
@@ -250,7 +285,7 @@ public partial class MainWindow : Window
 
         var allocated = _viewModel.GetAllocatedCardsForEquitE(excludeOwner: "Board");
         var pickerVm = new UnifiedCardPickerViewModel(
-            "Sélectionner le Board (Equit-E)",
+            "Sélectionner le Board · Equit-E",
             "Board",
             maxCards: 5,
             current,
@@ -325,7 +360,7 @@ public partial class MainWindow : Window
             var initTurn = current.Length >= 4 ? new[] { current[3] } : Array.Empty<Card>();
 
             var pickerVm = new UnifiedCardPickerViewModel(
-                "Sélectionner la Turn (1 carte)",
+                "Sélectionner la Turn · 1 carte",
                 "Turn",
                 maxCards: 1,
                 initTurn,
@@ -353,7 +388,7 @@ public partial class MainWindow : Window
             var initRiver = current.Length >= 5 ? new[] { current[4] } : Array.Empty<Card>();
 
             var pickerVm = new UnifiedCardPickerViewModel(
-                "Sélectionner la River (1 carte)",
+                "Sélectionner la River · 1 carte",
                 "River",
                 maxCards: 1,
                 initRiver,
@@ -380,7 +415,7 @@ public partial class MainWindow : Window
             foreach (var c in tail) allocated[c] = "Turn/River";
 
             var pickerVm = new UnifiedCardPickerViewModel(
-                "Sélectionner le Flop (3 cartes)",
+                "Sélectionner le Flop · 3 cartes",
                 "Flop",
                 maxCards: 3,
                 current.Take(3).ToArray(),
@@ -396,7 +431,7 @@ public partial class MainWindow : Window
 
         int maxAll = street == "Turn" ? 4 : 5;
         var fullPicker = new UnifiedCardPickerViewModel(
-            $"Sélectionner le Board ({street})",
+            $"Sélectionner le Board · {street}",
             "Board",
             maxCards: maxAll,
             current,
@@ -415,7 +450,7 @@ public partial class MainWindow : Window
 
         var allocated = _viewModel.Postflop.GetAllocatedCards(excludeOwner: "Mort");
         var pickerVm = new UnifiedCardPickerViewModel(
-            "Sélectionner les cartes mortes (Flop-E, max 6)",
+            "Sélectionner les cartes mortes · Flop-E, max 6",
             "Mort",
             maxCards: 6,
             current,
@@ -434,7 +469,7 @@ public partial class MainWindow : Window
 
         var allocated = _viewModel.GetAllocatedCardsForEquitE(excludeOwner: "Mort");
         var pickerVm = new UnifiedCardPickerViewModel(
-            "Sélectionner les cartes mortes (Equit-E, max 6)",
+            "Sélectionner les cartes mortes · Equit-E, max 6",
             "Mort",
             maxCards: 6,
             current,
@@ -451,34 +486,137 @@ public partial class MainWindow : Window
         if (sender is FrameworkElement { DataContext: PostflopCategoryViewModel item })
         {
             _isDraggingCategories = true;
+            _dragToggledCategoryKeys.Clear();
+            _dragToggledCategoryKeys.Add(item.Key);
+            _lastCategoryDragPos = e.GetPosition(LeftCategoriesHost);
+            LeftCategoriesHost.CaptureMouse();
             _viewModel.Postflop.BeginCategoryDrag(item);
             e.Handled = true;
         }
     }
 
-    private void PostflopCategory_MouseEnter(object sender, MouseEventArgs e)
+    private void PostflopCategory_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: PostflopCategoryViewModel item })
         {
-            if (_isDraggingCategories && e.LeftButton == MouseButtonState.Pressed)
+            _viewModel.Postflop.ToggleIsolateCategory(item);
+            e.Handled = true;
+        }
+    }
+
+    private void LeftCategoriesHost_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingCategories)
+        {
+            return;
+        }
+
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            EndCategoryDrag();
+            return;
+        }
+
+        Point currPos = e.GetPosition(LeftCategoriesHost);
+        Point prevPos = _lastCategoryDragPos ?? currPos;
+
+        var hitBoxes = CollectVisibleCategoryHitBoxes();
+        if (hitBoxes.Count > 0)
+        {
+            double dx = currPos.X - prevPos.X;
+            double dy = currPos.Y - prevPos.Y;
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+            int samples = Math.Max(1, (int)Math.Ceiling(dist / 2.5));
+
+            for (int s = 0; s <= samples; s++)
             {
-                _viewModel.Postflop.ContinueCategoryDrag(item);
+                double t = (double)s / samples;
+                var pt = new Point(prevPos.X + dx * t, prevPos.Y + dy * t);
+
+                for (int k = 0; k < hitBoxes.Count; k++)
+                {
+                    var (cat, rect) = hitBoxes[k];
+                    if (rect.Contains(pt))
+                    {
+                        if (_dragToggledCategoryKeys.Add(cat.Key))
+                        {
+                            _viewModel.Postflop.ContinueCategoryDrag(cat);
+                        }
+                        break;
+                    }
+                }
             }
-            else
+        }
+
+        _lastCategoryDragPos = currPos;
+    }
+
+    private void LeftCategoriesHost_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        EndCategoryDrag();
+    }
+
+    private void EndCategoryDrag()
+    {
+        if (!_isDraggingCategories && !_dragToggledCategoryKeys.Any()) return;
+
+        _isDraggingCategories = false;
+        _lastCategoryDragPos = null;
+        _dragToggledCategoryKeys.Clear();
+        if (LeftCategoriesHost.IsMouseCaptured)
+        {
+            LeftCategoriesHost.ReleaseMouseCapture();
+        }
+
+        _viewModel.Postflop.EndFilterDrag();
+    }
+
+    private List<(PostflopCategoryViewModel Item, Rect Bounds)> CollectVisibleCategoryHitBoxes()
+    {
+        var result = new List<(PostflopCategoryViewModel, Rect)>(24);
+
+        void CollectFrom(ItemsControl list)
+        {
+            if (!list.IsVisible) return;
+
+            for (int i = 0; i < list.Items.Count; i++)
             {
-                _viewModel.Postflop.HoverCategory(item);
+                if (list.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container ||
+                    !container.IsVisible ||
+                    list.Items[i] is not PostflopCategoryViewModel cat)
+                {
+                    continue;
+                }
+
+                var topLeft = container.TransformToAncestor(LeftCategoriesHost).Transform(new Point(0, 0));
+                result.Add((cat, new Rect(topLeft, new Size(container.ActualWidth, container.ActualHeight))));
             }
+        }
+
+        CollectFrom(MadeHandsItemsControl);
+        CollectFrom(DrawsItemsControl);
+        return result;
+    }
+
+    private void PostflopCategory_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PostflopCategoryViewModel item } && !_isDraggingCategories)
+        {
+            _viewModel.Postflop.HoverCategory(item);
         }
     }
 
     private void PostflopCategory_MouseLeave(object sender, MouseEventArgs e)
     {
-        _viewModel.Postflop.HoverCategory(null);
+        if (!_isDraggingCategories)
+        {
+            _viewModel.Postflop.HoverCategory(null);
+        }
     }
 
-    private void ColorFilterRow_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void ColorFilterRow_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: ColorFilterSlotViewModel slot })
+        if (sender is not FrameworkElement row || row.DataContext is not ColorFilterSlotViewModel slot)
         {
             return;
         }
@@ -488,33 +626,49 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Clicking inside the editable TextBox ensures the filter is active for naming without toggling it off
-        bool clickedNameBox = HasAncestor<TextBox>(e.OriginalSource as DependencyObject);
-        _viewModel.Postflop.ToggleColorFilter(slot.Index, allowDeactivate: !clickedNameBox);
+        bool clickedTextBox = HasAncestor<TextBox>(e.OriginalSource as DependencyObject);
+        if (!clickedTextBox)
+        {
+            Keyboard.ClearFocus();
+            _viewModel.Postflop.ToggleColorFilter(slot.Index, allowDeactivate: true);
+            e.Handled = true;
+            return;
+        }
+
+        // Clicking inside the auto-sized TextBox focuses renaming and ensures the filter is active
+        _viewModel.Postflop.ToggleColorFilter(slot.Index, allowDeactivate: false);
     }
 
-    private static bool HasAncestor<T>(DependencyObject? start) where T : DependencyObject
+    private static T? FindAncestor<T>(DependencyObject? start) where T : DependencyObject
     {
         var current = start;
         while (current is not null)
         {
-            if (current is T) return true;
+            if (current is T match) return match;
             current = VisualTreeHelper.GetParent(current);
         }
 
-        return false;
+        return null;
     }
+
+    private static bool HasAncestor<T>(DependencyObject? start) where T : DependencyObject =>
+        FindAncestor<T>(start) is not null;
 
     private void OpenPostflopExactHandPicker_Click(object sender, RoutedEventArgs e)
     {
         OpenPostflopExactHandPickerDialog();
     }
 
+    private void OpenShortcutsHelp_Click(object sender, RoutedEventArgs e)
+    {
+        new ShortcutsHelpWindow { Owner = this }.ShowDialog();
+    }
+
     private bool OpenPostflopExactHandPickerDialog()
     {
         var allocated = _viewModel.Postflop.GetAllocatedCards(excludeOwner: "Main");
         var pickerVm = new UnifiedCardPickerViewModel(
-            "Sélectionner la main exacte (Flop-E)",
+            "Sélectionner la main exacte · Flop-E",
             "Main",
             maxCards: 2,
             _viewModel.Postflop.ExactCards,

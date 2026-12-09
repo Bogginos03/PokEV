@@ -12,10 +12,10 @@ namespace PokEV.Desktop.ViewModels;
 public sealed class MiniMatrixViewModel : ObservableObject
 {
     private string _title = "Aperçu 13×13";
-    private string _summaryText = "0 combos (0.000 %)";
-    private string _pairsStat = "0 (0.000 %)";
-    private string _suitedStat = "0 (0.000 %)";
-    private string _offsuitStat = "0 (0.000 %)";
+    private string _summaryText = "0 combos · 0.000 %";
+    private string _pairsStat = "0 · 0.000 %";
+    private string _suitedStat = "0 · 0.000 %";
+    private string _offsuitStat = "0 · 0.000 %";
 
     public MiniMatrixViewModel()
     {
@@ -88,9 +88,9 @@ public sealed class MiniMatrixViewModel : ObservableObject
             }
         }
 
-        PairsStat = $"{pCount} ({PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)})";
-        SuitedStat = $"{sCount} ({PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)})";
-        OffsuitStat = $"{oCount} ({PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)})";
+        PairsStat = $"{pCount} · {PercentageFormatter.Format(pW / Combo.TotalCombos * 100.0)}";
+        SuitedStat = $"{sCount} · {PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)}";
+        OffsuitStat = $"{oCount} · {PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)}";
 
         var matrix = HandMatrix.FromRange(range);
         for (int r = 0; r < HandMatrix.Size; r++)

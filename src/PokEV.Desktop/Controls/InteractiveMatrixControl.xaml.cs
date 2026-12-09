@@ -16,6 +16,8 @@ public partial class InteractiveMatrixControl : UserControl
     private bool _isShiftCopying;
     private MatrixCellViewModel? _shiftAnchorCell;
     private MatrixCellViewModel? _hoveredCell;
+    private Point? _dragLastPos;
+    private (int Row, int Col)? _dragLastPaintedCell;
     private Window? _hostWindow;
     private HwndSource? _hwndSource;
 
@@ -35,7 +37,7 @@ public partial class InteractiveMatrixControl : UserControl
             _hostWindow = win;
             _hostWindow.PreviewKeyDown += HostWindow_KeyStateChanged;
             _hostWindow.PreviewKeyUp += HostWindow_KeyStateChanged;
-            _hostWindow.PreviewMouseLeftButtonUp += HostWindow_MouseLeftButtonUp;
+            _hostWindow.PreviewMouseUp += HostWindow_MouseUp;
             _hwndSource = PresentationSource.FromVisual(win) as HwndSource;
             _hwndSource?.AddHook(WndProcHook);
         }
@@ -58,7 +60,7 @@ public partial class InteractiveMatrixControl : UserControl
         {
             _hostWindow.PreviewKeyDown -= HostWindow_KeyStateChanged;
             _hostWindow.PreviewKeyUp -= HostWindow_KeyStateChanged;
-            _hostWindow.PreviewMouseLeftButtonUp -= HostWindow_MouseLeftButtonUp;
+            _hostWindow.PreviewMouseUp -= HostWindow_MouseUp;
             _hostWindow = null;
         }
     }
@@ -122,7 +124,7 @@ public partial class InteractiveMatrixControl : UserControl
         return true;
     }
 
-    private void HostWindow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void HostWindow_MouseUp(object sender, MouseButtonEventArgs e)
     {
         Control_MouseUp(sender, e);
     }
@@ -157,10 +159,80 @@ public partial class InteractiveMatrixControl : UserControl
 
     private void MatrixGrid_PreviewMouseMove(object sender, MouseEventArgs e)
     {
+        Point pos = e.GetPosition(MatrixGrid);
+
         if (CtrlCursorLayer.Visibility == Visibility.Visible)
         {
-            PositionCtrlCursor(e.GetPosition(MatrixGrid));
+            PositionCtrlCursor(pos);
         }
+
+        var vm = ViewModel;
+        if (vm is null) return;
+
+        var currentCell = ResolveCellAtPoint(pos);
+        if (currentCell is not null && !ReferenceEquals(_hoveredCell, currentCell))
+        {
+            _hoveredCell = currentCell;
+            vm.NotifyHoveredCell(currentCell);
+            RefreshCtrlHoverState();
+        }
+
+        if (_isShiftCopying && !vm.IsReadOnlyOverlay)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                EndShiftCopy(currentCell ?? _hoveredCell ?? _shiftAnchorCell);
+                return;
+            }
+
+            if (currentCell is not null)
+            {
+                vm.UpdateShiftWeightCopy(currentCell);
+                UpdateShiftCopyArrow(currentCell);
+            }
+            return;
+        }
+
+        if (!_isDragging || vm.IsReadOnlyOverlay) return;
+
+        if (e.LeftButton != MouseButtonState.Pressed && e.RightButton != MouseButtonState.Pressed)
+        {
+            EndDragPaint();
+            return;
+        }
+
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            _dragLastPos = pos;
+            return;
+        }
+
+        // Sample segment between previous pointer position and current position cleanly so fast sweeps never miss cells
+        Point prev = _dragLastPos ?? pos;
+        double dx = pos.X - prev.X;
+        double dy = pos.Y - prev.Y;
+        double dist = Math.Sqrt(dx * dx + dy * dy);
+        int samples = Math.Max(1, (int)Math.Ceiling(dist / 2.5));
+
+        for (int s = 1; s <= samples; s++)
+        {
+            double t = (double)s / samples;
+            var samplePt = new Point(prev.X + dx * t, prev.Y + dy * t);
+            var cell = ResolveCellAtPoint(samplePt);
+            if (cell is null || cell.IsOutOfRangeFilterDisabled)
+            {
+                continue;
+            }
+
+            var coords = (cell.Row, cell.Col);
+            if (_dragLastPaintedCell != coords)
+            {
+                vm.ContinueCellPaint(cell);
+                _dragLastPaintedCell = coords;
+            }
+        }
+
+        _dragLastPos = pos;
     }
 
     private void MatrixGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -180,60 +252,63 @@ public partial class InteractiveMatrixControl : UserControl
         e.Handled = true;
     }
 
-    private void Cell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void MatrixHostGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         var vm = ViewModel;
         if (vm is null || vm.IsReadOnlyOverlay) return;
 
-        if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
+        var cell = ResolveCellAtPoint(e.GetPosition(MatrixGrid));
+        if (cell is null || cell.IsOutOfRangeFilterDisabled)
         {
-            if (cell.IsOutOfRangeFilterDisabled)
-            {
-                return;
-            }
-
-            if (IsShiftPressed() && !vm.IsFilterPaintMode)
-            {
-                _isDragging = false;
-                _isShiftCopying = true;
-                _shiftAnchorCell = cell;
-                vm.BeginShiftWeightCopy(cell);
-                UpdateShiftCopyArrow(cell);
-                e.Handled = true;
-                return;
-            }
-
-            if (e.ClickCount == 2 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-            {
-                _isDragging = false;
-                vm.SelectPlusFromCell(cell);
-                RefreshCtrlHoverState();
-                e.Handled = true;
-                return;
-            }
-
-            _isDragging = true;
-            vm.BeginCellPaint(cell, erase: false);
-            e.Handled = true;
+            return;
         }
+
+        if (IsShiftPressed() && !vm.IsFilterPaintMode)
+        {
+            _isDragging = false;
+            _isShiftCopying = true;
+            _shiftAnchorCell = cell;
+            MatrixHostGrid.CaptureMouse();
+            vm.BeginShiftWeightCopy(cell);
+            UpdateShiftCopyArrow(cell);
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            _isDragging = false;
+            vm.SelectPlusFromCell(cell);
+            RefreshCtrlHoverState();
+            e.Handled = true;
+            return;
+        }
+
+        _isDragging = true;
+        _dragLastPos = e.GetPosition(MatrixGrid);
+        _dragLastPaintedCell = (cell.Row, cell.Col);
+        MatrixHostGrid.CaptureMouse();
+        vm.BeginCellPaint(cell, erase: false);
+        e.Handled = true;
     }
 
-    private void Cell_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    private void MatrixHostGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         var vm = ViewModel;
         if (vm is null || vm.IsReadOnlyOverlay) return;
 
-        if (sender is FrameworkElement { DataContext: MatrixCellViewModel cell })
+        var cell = ResolveCellAtPoint(e.GetPosition(MatrixGrid));
+        if (cell is null || cell.IsOutOfRangeFilterDisabled)
         {
-            if (cell.IsOutOfRangeFilterDisabled)
-            {
-                return;
-            }
-
-            _isDragging = true;
-            vm.BeginCellPaint(cell, erase: true);
-            e.Handled = true;
+            return;
         }
+
+        _isDragging = true;
+        _dragLastPos = e.GetPosition(MatrixGrid);
+        _dragLastPaintedCell = (cell.Row, cell.Col);
+        MatrixHostGrid.CaptureMouse();
+        vm.BeginCellPaint(cell, erase: true);
+        e.Handled = true;
     }
 
     private void Cell_MouseEnter(object sender, MouseEventArgs e)
@@ -251,10 +326,7 @@ public partial class InteractiveMatrixControl : UserControl
             {
                 if (e.LeftButton != MouseButtonState.Pressed)
                 {
-                    _isShiftCopying = false;
-                    ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
-                    vm.CommitShiftWeightCopy(cell);
-                    _shiftAnchorCell = null;
+                    EndShiftCopy(cell);
                     return;
                 }
 
@@ -263,19 +335,24 @@ public partial class InteractiveMatrixControl : UserControl
                 return;
             }
 
-            if (!_isDragging || vm.IsReadOnlyOverlay) return;
-
-            if (e.LeftButton != MouseButtonState.Pressed && e.RightButton != MouseButtonState.Pressed)
+            if (_isDragging || vm.IsReadOnlyOverlay)
             {
-                _isDragging = false;
-                vm.EndCellPaint();
+                // During active drag, MatrixGrid_PreviewMouseMove + MouseCapture drive continuous paint deterministically
                 return;
             }
+        }
+    }
 
-            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-            {
-                vm.ContinueCellPaint(cell);
-            }
+    private void MatrixHostGrid_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_isShiftCopying)
+        {
+            EndShiftCopy(_hoveredCell ?? _shiftAnchorCell);
+        }
+
+        if (_isDragging)
+        {
+            EndDragPaint();
         }
     }
 
@@ -283,17 +360,37 @@ public partial class InteractiveMatrixControl : UserControl
     {
         if (_isShiftCopying)
         {
-            _isShiftCopying = false;
-            ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
-            ViewModel?.CommitShiftWeightCopy(_hoveredCell ?? _shiftAnchorCell);
-            _shiftAnchorCell = null;
+            EndShiftCopy(_hoveredCell ?? _shiftAnchorCell);
         }
 
         if (_isDragging)
         {
-            _isDragging = false;
-            ViewModel?.EndCellPaint();
+            EndDragPaint();
         }
+    }
+
+    private void EndShiftCopy(MatrixCellViewModel? target)
+    {
+        _isShiftCopying = false;
+        ShiftCopyArrowLayer.Visibility = Visibility.Collapsed;
+        if (MatrixHostGrid.IsMouseCaptured)
+        {
+            MatrixHostGrid.ReleaseMouseCapture();
+        }
+        ViewModel?.CommitShiftWeightCopy(target);
+        _shiftAnchorCell = null;
+    }
+
+    private void EndDragPaint()
+    {
+        _isDragging = false;
+        _dragLastPos = null;
+        _dragLastPaintedCell = null;
+        if (MatrixHostGrid.IsMouseCaptured)
+        {
+            MatrixHostGrid.ReleaseMouseCapture();
+        }
+        ViewModel?.EndCellPaint();
     }
 
     private void DualSlider_DragStarted(object? sender, EventArgs e)

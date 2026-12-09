@@ -60,16 +60,16 @@ public partial class FilterPieChart : UserControl
     {
         PieCanvas.Children.Clear();
 
-        const double size = 174.0;
+        const double size = 348.0;
         const double center = size / 2.0;
-        const double radius = (size / 2.0) - 4.0;
+        const double radius = (size / 2.0) - 6.0;
 
         var list = Slices?.Where(s => s.Percentage > 0.0001).ToList() ?? [];
         double total = list.Sum(s => s.Percentage);
 
         if (list.Count == 0 || total <= 0.0001)
         {
-            AddFullCircle(center, radius, DefaultGrayBrush, "Aucun filtre sélectionné (100.0 % non filtré)");
+            AddFullCircle(center, radius, DefaultGrayBrush, "Aucun filtre sélectionné · 100.0 % non filtré");
             return;
         }
 

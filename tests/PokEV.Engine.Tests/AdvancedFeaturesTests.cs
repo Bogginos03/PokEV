@@ -495,4 +495,38 @@ public class AdvancedFeaturesTests
         Assert.True(pairs.Contains(Combo.Parse("2c2d")));
         Assert.False(pairs.Contains(Combo.Parse("AsKs")));
     }
+
+    [Fact]
+    public void HandMatrix_GetCellCombosAndSetCombosWeight_HandlesPartialSuitSelectionCleanly()
+    {
+        // Pairs (0,0 = AA): 6 combos
+        var aaCombos = HandMatrix.GetCellCombos(0, 0);
+        Assert.Equal(6, aaCombos.Count);
+
+        // Suited (0,1 = AKs): 4 combos
+        var aksCombos = HandMatrix.GetCellCombos(0, 1);
+        Assert.Equal(4, aksCombos.Count);
+
+        // Offsuit (3,1 = KJo -> row=3(J), col=1(K)): 12 combos, first 3 carry Ks
+        var kjoCombos = HandMatrix.GetCellCombos(3, 1);
+        Assert.Equal(12, kjoCombos.Count);
+        var ksKjo = kjoCombos.Where(c => c.Card1.Rank == Rank.King && c.Card1.Suit == Suit.Spades).ToList();
+        Assert.Equal(3, ksKjo.Count);
+
+        // Selecting only KsJh, KsJd, KsJc formats as partial explicit combos (3/12)
+        var partial = HandMatrix.SetCombosWeight(HandRange.Empty, ksKjo, 1.0);
+        Assert.Equal(3, partial.Count);
+        var cell = HandMatrix.FromRange(partial)[3, 1];
+        Assert.Equal("KJo", cell.Label);
+        Assert.Equal(3, cell.ActiveCombos);
+        Assert.Equal(12, cell.MaxCombos);
+        Assert.False(cell.IsUniform);
+
+        string formatted = HandMatrix.FormatCompact(partial);
+        var reparsed = RangeParser.Parse(formatted);
+        Assert.Equal(3, reparsed.Count);
+        Assert.True(reparsed.Contains(Combo.Parse("KsJh")));
+        Assert.True(reparsed.Contains(Combo.Parse("KsJd")));
+        Assert.True(reparsed.Contains(Combo.Parse("KsJc")));
+    }
 }

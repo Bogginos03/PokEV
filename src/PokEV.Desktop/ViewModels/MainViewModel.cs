@@ -93,6 +93,7 @@ public sealed class MainViewModel : ObservableObject
 
         ActivePlayerMatrix = new InteractiveMatrixViewModel();
         ActivePlayerMatrix.AttachEditorTarget(OnActivePlayerMatrixEdited);
+        ActivePlayerMatrix.AttachBlockedCardsProvider(GetBlockedCardMaskForActivePlayer);
         ActivePlayerMatrix.PaintStrokeCompleted += () =>
         {
             if (AutoCalculate)
@@ -698,6 +699,23 @@ public sealed class MainViewModel : ObservableObject
         return [.. list];
     }
 
+    private CardMask GetBlockedCardMaskForActivePlayer()
+    {
+        ulong mask = 0;
+        try { foreach (var c in Card.ParseCards(BoardText)) mask |= c.Mask; } catch { }
+        try { foreach (var c in Card.ParseCards(DeadCardsText)) mask |= c.Mask; } catch { }
+
+        foreach (var p in Players)
+        {
+            if (p.IsExactHandMode && !ReferenceEquals(p, SelectedPlayer))
+            {
+                foreach (var c in p.ExactCards) mask |= c.Mask;
+            }
+        }
+
+        return new CardMask(mask);
+    }
+
     private void SendActivePlayerToPostflop()
     {
         if (SelectedPlayer is not null && SelectedPlayer.IsValid)
@@ -739,6 +757,11 @@ public sealed class MainViewModel : ObservableObject
             SelectedPlayer.RangeText,
             $"Matrice — {SelectedPlayer.DisplayName} · {SelectedPlayer.ModeBadgeText}",
             recordHistory: false);
+
+        if (ActivePlayerMatrix.IsComboPopoverOpen)
+        {
+            ActivePlayerMatrix.RefreshComboPopoverStates();
+        }
     }
 
     private void AddPlayer()

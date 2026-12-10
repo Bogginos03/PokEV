@@ -603,6 +603,95 @@ public sealed class HandMatrix
         }
     }
 
+    /// <summary>
+    /// Returns all canonical starting combos belonging to the 13x13 cell at (row, col),
+    /// ordered cleanly by descending suits (s, h, d, c) for both the high and low rank.
+    /// </summary>
+    public static IReadOnlyList<Combo> GetCellCombos(int row, int col)
+    {
+        if ((uint)row >= Size || (uint)col >= Size)
+        {
+            throw new ArgumentOutOfRangeException(nameof(row), "Matrix coordinates must be in [0, 12].");
+        }
+
+        ReadOnlySpan<Suit> suitsDesc = [Suit.Spades, Suit.Hearts, Suit.Diamonds, Suit.Clubs];
+
+        if (row == col)
+        {
+            Rank rank = RanksDescending[row];
+            var combos = new List<Combo>(6);
+            for (int i = 0; i < suitsDesc.Length; i++)
+            {
+                for (int j = i + 1; j < suitsDesc.Length; j++)
+                {
+                    combos.Add(new Combo(new Card(rank, suitsDesc[i]), new Card(rank, suitsDesc[j])));
+                }
+            }
+
+            return combos;
+        }
+
+        if (row < col)
+        {
+            Rank highRank = RanksDescending[row];
+            Rank lowRank = RanksDescending[col];
+            var combos = new List<Combo>(4);
+            for (int i = 0; i < suitsDesc.Length; i++)
+            {
+                combos.Add(new Combo(new Card(highRank, suitsDesc[i]), new Card(lowRank, suitsDesc[i])));
+            }
+
+            return combos;
+        }
+
+        Rank offHigh = RanksDescending[col];
+        Rank offLow = RanksDescending[row];
+        var offCombos = new List<Combo>(12);
+        for (int i = 0; i < suitsDesc.Length; i++)
+        {
+            for (int j = 0; j < suitsDesc.Length; j++)
+            {
+                if (i == j) continue;
+                offCombos.Add(new Combo(new Card(offHigh, suitsDesc[i]), new Card(offLow, suitsDesc[j])));
+            }
+        }
+
+        return offCombos;
+    }
+
+    /// <summary>
+    /// Updates the weight of specific combos in <paramref name="range"/> without altering other combos in the same cell.
+    /// </summary>
+    public static HandRange SetCombosWeight(HandRange range, IEnumerable<Combo> combos, double weight)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(combos);
+        if (double.IsNaN(weight) || weight < 0.0 || weight > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(weight));
+        }
+
+        var dict = new Dictionary<short, WeightedCombo>(range.Count + 12);
+        foreach (var wc in range.Combos)
+        {
+            dict[wc.Combo.Id] = wc;
+        }
+
+        foreach (var combo in combos)
+        {
+            if (weight <= 0.0)
+            {
+                dict.Remove(combo.Id);
+            }
+            else
+            {
+                dict[combo.Id] = new WeightedCombo(combo, weight);
+            }
+        }
+
+        return HandRange.FromCombos(dict.Values);
+    }
+
     private static string FormatPercent(double weight)
     {
         double pct = weight * 100.0;

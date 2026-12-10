@@ -421,6 +421,11 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         MatrixController = new InteractiveMatrixViewModel();
         MatrixController.AttachEditorTarget(OnMatrixEditedByUser);
         MatrixController.AttachFilterPaintTarget(OnMatrixFilterCellPaint);
+        MatrixController.AttachBlockedCardsProvider(GetBlockedCardMaskForMatrix);
+        MatrixController.AttachFilterComboProvider(
+            IsComboSelectedInActiveFilter,
+            SetCombosSelectedInActiveFilter,
+            () => HasActiveColorFilter ? FilterPalette[ActiveFilterIndex] : null);
         MatrixController.PaintStrokeCompleted += EndDragStroke;
         MatrixController.HoveredCellChanged += OnMatrixHoveredCellChanged;
         MatrixController.PropertyChanged += (_, args) =>
@@ -1071,6 +1076,68 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         {
             ReevaluateFromStreet(SelectedFilterStreet);
         }
+    }
+
+    private CardMask GetBlockedCardMaskForMatrix()
+    {
+        ulong mask = 0;
+        foreach (var card in ParseBoardSafe()) mask |= card.Mask;
+        foreach (var card in ParseDeadSafe()) mask |= card.Mask;
+        if (IsExactHandMode)
+        {
+            foreach (var card in _exactCards) mask |= card.Mask;
+        }
+
+        return new CardMask(mask);
+    }
+
+    private bool IsComboSelectedInActiveFilter(Combo combo)
+    {
+        if (!HasActiveColorFilter) return false;
+        var filterResult = _streetSnapshots[SelectedFilterStreet]?.FilterResult;
+        if (filterResult is null) return false;
+        return filterResult.Filters[ActiveFilterIndex].AssignedRange.Contains(combo);
+    }
+
+    private void SetCombosSelectedInActiveFilter(IReadOnlyList<Combo> combos, bool add)
+    {
+        if (!HasActiveColorFilter || combos.Count == 0) return;
+
+        var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+        if (!slot.IsReversed)
+        {
+            foreach (var combo in combos)
+            {
+                if (add)
+                {
+                    slot.ManualExcluded.Remove(combo.Id);
+                    slot.ManualIncluded.Add(combo.Id);
+                }
+                else
+                {
+                    slot.ManualIncluded.Remove(combo.Id);
+                    slot.ManualExcluded.Add(combo.Id);
+                }
+            }
+        }
+        else
+        {
+            foreach (var combo in combos)
+            {
+                if (add)
+                {
+                    slot.ManualIncluded.Remove(combo.Id);
+                    slot.ManualExcluded.Add(combo.Id);
+                }
+                else
+                {
+                    slot.ManualExcluded.Remove(combo.Id);
+                    slot.ManualIncluded.Add(combo.Id);
+                }
+            }
+        }
+
+        ReevaluateFromStreet(SelectedFilterStreet);
     }
 
     private void ClearSingleFilter(ColorFilterSlotViewModel? filterVm)
@@ -2261,6 +2328,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                     FilterPalette,
                     $"Isolé : {cat.Label} · {isolatedRange.Count:N0} c.",
                     allowFilterPainting: HasActiveColorFilter);
+                if (MatrixController.IsComboPopoverOpen)
+                {
+                    MatrixController.RefreshComboPopoverStates();
+                }
                 return;
             }
         }
@@ -2278,6 +2349,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 FilterPalette,
                 $"Matrice Filtre · {stLabel} — {ActiveColorFilter?.DisplayLabel}",
                 allowFilterPainting: true);
+            if (MatrixController.IsComboPopoverOpen)
+            {
+                MatrixController.RefreshComboPopoverStates();
+            }
             return;
         }
 
@@ -2292,6 +2367,11 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             bool syncSlider = !string.Equals(_lastSyncedRangeText, _rangeText, StringComparison.Ordinal);
             _lastSyncedRangeText = _rangeText;
             MatrixController.DisplayEditableRange(_filteredRange, _rangeText, title, recordHistory: false, syncSlider: syncSlider);
+        }
+
+        if (MatrixController.IsComboPopoverOpen)
+        {
+            MatrixController.RefreshComboPopoverStates();
         }
     }
 

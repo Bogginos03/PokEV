@@ -308,33 +308,18 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- Street Random Actions + Prominent Clear ("Vider") -->
+                                    <!-- Street Random Actions + Harmonized Clear ("Vider") -->
                                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding Postflop.RandomFlopCommand}" Content="Flop aléatoire" Padding="10,6" FontSize="11.5" Margin="0,0,5,4"
+                                        <Button Style="{StaticResource BlueSubtleButton}" Command="{Binding Postflop.RandomFlopCommand}" Content="Flop aléatoire" Height="30" Padding="11,0" Margin="0,0,5,4"
                                                 ToolTip="Tire un Flop de 3 cartes" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomTurnCommand}" Content="+ Turn" Padding="8,6" FontSize="11.5" Margin="0,0,5,4"
+                                        <Button Style="{StaticResource SubtleBoardButton}" Command="{Binding Postflop.RandomTurnCommand}" Content="+ Turn" Height="30" Padding="9,0" Margin="0,0,5,4"
                                                 ToolTip="Tire ou relance la Turn" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomRiverCommand}" Content="+ River" Padding="8,6" FontSize="11.5" Margin="0,0,5,4"
+                                        <Button Style="{StaticResource SubtleBoardButton}" Command="{Binding Postflop.RandomRiverCommand}" Content="+ River" Height="30" Padding="9,0" Margin="0,0,5,4"
                                                 ToolTip="Tire ou relance la River" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding Postflop.RandomFullBoardCommand}" Content="5 cartes" Padding="8,6" FontSize="11.5" Margin="0,0,7,4"
+                                        <Button Style="{StaticResource SubtleBoardButton}" Command="{Binding Postflop.RandomFullBoardCommand}" Content="5 cartes" Height="30" Padding="9,0" Margin="0,0,6,4"
                                                 ToolTip="Tire un board complet de 5 cartes" />
-                                        <Button Command="{Binding Postflop.ClearBoardCommand}"
-                                                Cursor="Hand"
-                                                Margin="0,0,0,4"
-                                                ToolTip="Vider le board et réinitialiser les filtres [Échap]">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Bd" Background="#DC2626" CornerRadius="7" Padding="11,6">
-                                                        <TextBlock Text="✕ Vider" FontWeight="Bold" FontSize="11.5" Foreground="White" />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Background" Value="#B91C1C" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                        </Button>
+                                        <Button Style="{StaticResource DangerButton}" Command="{Binding Postflop.ClearBoardCommand}" Content="Vider" Height="30" Padding="11,0" Margin="0,0,0,4"
+                                                ToolTip="Vider le board et réinitialiser les filtres [Échap]" />
                                     </WrapPanel>
                                 </WrapPanel>
                                 </DockPanel>
@@ -513,11 +498,11 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Style="{StaticResource SecondaryButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
+                                            <Button Style="{StaticResource EmeraldSubtleButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
                                                     Click="OpenPostflopDeadCardsPicker_Click"
                                                     Visibility="{Binding Postflop.CanAddDeadCard, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Ajouter des cartes mortes · max 6 cartes via le sélecteur visuel" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="×" Padding="6,4" Height="32" FontWeight="Bold" Margin="0,0,0,2"
+                                            <Button Style="{StaticResource DangerButton}" Content="×" Width="28" Height="32" Padding="0" FontSize="14" FontWeight="Bold" Margin="0,0,0,2"
                                                     Command="{Binding Postflop.ClearDeadCardsCommand}"
                                                     Visibility="{Binding Postflop.HasDeadCards, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Effacer toutes les cartes mortes" />
@@ -525,7 +510,19 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="Range / Main" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
-                                        <TextBox Text="{Binding Postflop.RangeText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding Postflop.IsExactHandMode}" FontFamily="Consolas" FontSize="12" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="5" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Text="{Binding Postflop.RangeText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding Postflop.IsExactHandMode}" FontFamily="Consolas" FontSize="12" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource CopyIconButton}"
+                                                    Click="CopyFlopERange_Click"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="Copier la range dans le presse-papiers" />
+                                        </Grid>
                                     </StackPanel>
                                 </Grid>
 
@@ -1105,10 +1102,10 @@
                                     </Border>
 
                                     <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Choisir cartes..." Click="OpenBoardPicker_Click" Margin="0,0,6,4" />
-                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding RandomFlopCommand}" Content="Flop aléatoire" Padding="11,6" Margin="0,0,6,4" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding RandomFullBoardCommand}" Content="Board complet" Margin="0,0,6,4" />
-                                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding ClearBoardCommand}" Content="Vider" Margin="0,0,0,4"
+                                        <Button Style="{StaticResource SubtleBoardButton}" Content="Choisir cartes..." Click="OpenBoardPicker_Click" Height="30" Padding="10,0" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource BlueSubtleButton}" Command="{Binding RandomFlopCommand}" Content="Flop aléatoire" Height="30" Padding="11,0" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource SubtleBoardButton}" Command="{Binding RandomFullBoardCommand}" Content="Board complet" Height="30" Padding="10,0" Margin="0,0,6,4" />
+                                        <Button Style="{StaticResource DangerButton}" Command="{Binding ClearBoardCommand}" Content="Vider" Height="30" Padding="11,0" Margin="0,0,0,4"
                                                 ToolTip="Vider le board [Échap]" />
                                     </WrapPanel>
                                 </WrapPanel>
@@ -1178,11 +1175,11 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Style="{StaticResource SecondaryButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
+                                            <Button Style="{StaticResource EmeraldSubtleButton}" Content="+" Width="28" Height="32" Padding="0" FontSize="15" FontWeight="Bold" Margin="0,0,4,2"
                                                     Click="OpenEquitEDeadCardsPicker_Click"
                                                     Visibility="{Binding CanAddDeadCard, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Ajouter des cartes mortes · max 6 cartes via le sélecteur visuel" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="×" Padding="6,4" Height="32" FontWeight="Bold" Margin="0,0,0,2"
+                                            <Button Style="{StaticResource DangerButton}" Content="×" Width="28" Height="32" Padding="0" FontSize="14" FontWeight="Bold" Margin="0,0,0,2"
                                                     Command="{Binding ClearDeadCardsCommand}"
                                                     Visibility="{Binding HasDeadCards, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Effacer toutes les cartes mortes" />
@@ -1365,13 +1362,24 @@
                                                 <Button Style="{StaticResource PrimaryButton}" Content="Choisir 2 cartes..." Click="OpenPlayerExactHandPicker_Click" Tag="{Binding}" Padding="10,5" Margin="4,0,0,0" />
                                             </StackPanel>
 
-                                            <!-- Range Text Box -->
-                                            <TextBox Grid.Row="3"
-                                                     Text="{Binding RangeText, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsReadOnly="{Binding IsAutoMode}"
-                                                     FontFamily="Consolas"
-                                                     FontSize="12"
-                                                     Margin="0,0,0,8" />
+                                            <!-- Range Text Box + Copy Button -->
+                                            <Grid Grid.Row="3" Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding RangeText, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsReadOnly="{Binding IsAutoMode}"
+                                                         FontFamily="Consolas"
+                                                         FontSize="12" />
+                                                <Button Grid.Column="2"
+                                                        Style="{StaticResource CopyIconButton}"
+                                                        Click="CopyEquitEPlayerRange_Click"
+                                                        VerticalAlignment="Center"
+                                                        ToolTip="Copier la range dans le presse-papiers" />
+                                            </Grid>
 
                                             <!-- Equity Progress Bar -->
                                             <ProgressBar Grid.Row="4" Minimum="0" Maximum="1" Value="{Binding EquityBarFraction, Mode=OneWay}" Height="6" Background="#E2E8F0" Foreground="{Binding AccentBrush}" BorderThickness="0" />

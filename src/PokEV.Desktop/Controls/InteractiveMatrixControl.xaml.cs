@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -303,11 +304,22 @@ public partial class InteractiveMatrixControl : UserControl
             return;
         }
 
-        _isDragging = true;
-        _dragLastPos = e.GetPosition(MatrixGrid);
-        _dragLastPaintedCell = (cell.Row, cell.Col);
-        MatrixHostGrid.CaptureMouse();
-        vm.BeginCellPaint(cell, erase: true);
+        _isDragging = false;
+        _isShiftCopying = false;
+        _dragLastPos = null;
+        _dragLastPaintedCell = null;
+        if (MatrixHostGrid.IsMouseCaptured)
+        {
+            MatrixHostGrid.ReleaseMouseCapture();
+        }
+
+        if (vm.OpenComboPopover(cell))
+        {
+            ComboPickerPopup.PlacementTarget = MatrixGrid;
+            ComboPickerPopup.Placement = PlacementMode.MousePoint;
+            ComboPickerPopup.IsOpen = true;
+        }
+
         e.Handled = true;
     }
 

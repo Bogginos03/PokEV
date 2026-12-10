@@ -209,7 +209,10 @@ public sealed class MatrixCellViewModel : ObservableObject
         {
             if (IsOutOfRangeFilterDisabled) return CreateFrozenBrush(0x94, 0xA3, 0xB8);
             if (_isDimmedGray && IsSelected) return CreateFrozenBrush(0x33, 0x41, 0x55);
-            if (_filterOverrideColor is not null && IsSelected) return LightTextBrush;
+            if (_filterOverrideColor is not null && IsSelected)
+            {
+                return AverageWeight >= 0.42 ? LightTextBrush : DarkTextBrush;
+            }
             if (IsSelected && AverageWeight >= 0.50) return LightTextBrush;
             if (IsShiftCopyHighlighted || IsPreviewHighlighted) return DarkTextBrush;
             return IsPair ? PairMutedTextBrush : (IsSuited ? SuitedMutedTextBrush : OffsuitMutedTextBrush);

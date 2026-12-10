@@ -191,10 +191,117 @@
                 <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,0,3"
                         ToolTip="Vider la matrice" />
             </WrapPanel>
-            <TextBlock Text="Astuce : Shift + Molette sur une case pour ajuster le poids · Shift + Glisser vers une autre case pour copier le poids sur l'intervalle."
+            <TextBlock Text="Astuce : Shift + Molette sur une case pour ajuster le poids · Shift + Glisser vers une autre case · Clic droit : combos par enseignes."
                        Foreground="#64748B"
                        FontSize="10.5"
                        TextWrapping="Wrap" />
         </StackPanel>
+
+        <!-- Right-click Precise Suit Combos Popover -->
+        <Popup x:Name="ComboPickerPopup"
+               IsOpen="{Binding IsComboPopoverOpen, Mode=TwoWay}"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade">
+            <Border Background="#FFFFFF"
+                    BorderBrush="#CBD5E1"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12"
+                    Margin="8">
+                <Border.Effect>
+                    <DropShadowEffect Color="#0F172A" BlurRadius="16" ShadowDepth="3" Opacity="0.14" />
+                </Border.Effect>
+                <StackPanel MinWidth="215">
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="{Binding ComboPopoverTitle}" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" />
+                            <TextBlock Text="{Binding ComboPopoverSubtitle}" FontSize="10.5" Foreground="#64748B" Margin="0,1,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Style="{StaticResource SubtleBoardButton}"
+                                Command="{Binding CloseComboPopoverCommand}"
+                                Content="×"
+                                Width="24"
+                                Height="24"
+                                Padding="0"
+                                FontSize="13"
+                                FontWeight="Bold"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Top" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding PreciseCombos}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="{Binding ComboPopoverColumns}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.TogglePreciseComboCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        IsEnabled="{Binding IsAvailable}"
+                                        Opacity="{Binding TileOpacity}"
+                                        Cursor="{Binding TileCursor}"
+                                        Margin="3"
+                                        ToolTip="{Binding TooltipText}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd"
+                                                    Background="{Binding BackgroundBrush}"
+                                                    BorderBrush="{Binding BorderBrush}"
+                                                    BorderThickness="{Binding BorderThickness}"
+                                                    CornerRadius="7"
+                                                    Padding="8,5"
+                                                    MinWidth="58">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Card1Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
+                                                        <TextBlock Text="{Binding Card1Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card1Brush}" Margin="1,0,4,0" />
+                                                        <TextBlock Text="{Binding Card2Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
+                                                        <TextBlock Text="{Binding Card2Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card2Brush}" Margin="1,0,0,0" />
+                                                    </StackPanel>
+                                                    <Ellipse Width="6"
+                                                             Height="6"
+                                                             Fill="{Binding IndicatorBrush}"
+                                                             HorizontalAlignment="Right"
+                                                             VerticalAlignment="Top"
+                                                             Margin="0,-2,-3,0"
+                                                             Visibility="{Binding IndicatorVisibility}" />
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#64748B" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,9,0,0" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource BlueSubtleButton}"
+                                Command="{Binding SelectAllPreciseCombosCommand}"
+                                Content="Tout"
+                                Padding="10,4"
+                                FontSize="11"
+                                Margin="0,0,6,0" />
+                        <Button Style="{StaticResource DangerButton}"
+                                Command="{Binding ClearAllPreciseCombosCommand}"
+                                Content="Aucun"
+                                Padding="10,4"
+                                FontSize="11" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
     </Grid>
 </UserControl>

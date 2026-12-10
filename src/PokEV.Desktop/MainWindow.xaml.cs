@@ -2,6 +2,7 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using PokEV.Desktop.ViewModels;
 using PokEV.Desktop.Views;
 using PokEV.Engine.Cards;
@@ -15,6 +16,7 @@ public partial class MainWindow : Window
     private bool _isDraggingCategories;
     private Point? _lastCategoryDragPos;
     private readonly HashSet<string> _dragToggledCategoryKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<Button, DispatcherTimer> _copyFeedbackTimers = [];
 
     public MainWindow()
     {
@@ -683,5 +685,49 @@ public partial class MainWindow : Window
         }
 
         return false;
+    }
+
+    private void CopyFlopERange_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn)
+        {
+            CopyWithButtonFeedback(btn, _viewModel.Postflop.RangeText);
+        }
+    }
+
+    private void CopyEquitEPlayerRange_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PlayerSlotViewModel slot } btn)
+        {
+            CopyWithButtonFeedback(btn, slot.RangeText);
+        }
+    }
+
+    private void CopyWithButtonFeedback(Button button, string? text)
+    {
+        try
+        {
+            Clipboard.SetText(text ?? string.Empty);
+        }
+        catch
+        {
+            return;
+        }
+
+        if (_copyFeedbackTimers.TryGetValue(button, out var existing))
+        {
+            existing.Stop();
+        }
+
+        button.Tag = "Copied";
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            button.Tag = null;
+            _copyFeedbackTimers.Remove(button);
+        };
+        _copyFeedbackTimers[button] = timer;
+        timer.Start();
     }
 }

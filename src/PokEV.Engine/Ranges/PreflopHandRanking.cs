@@ -10,27 +10,27 @@ public static class PreflopHandRanking
 {
     /// <summary>
     /// All 169 canonical hand classes ordered from strongest (AA) to weakest (32o)
-    /// based on standard all-in equity / playability order.
+    /// matching Equilab's default preflop ranking (equity vs 3 random hands).
     /// </summary>
     public static IReadOnlyList<string> Ordered169 { get; } =
     [
-        "AA", "KK", "QQ", "JJ", "AKs", "TT", "AQs", "AJs", "KQs", "AKo",
-        "99", "ATs", "AQo", "KJs", "QJs", "KTs", "88", "A9s", "AJo", "QTs",
-        "KQo", "JTs", "A8s", "K9s", "77", "ATo", "A7s", "KJo", "A5s", "Q9s",
-        "T9s", "A6s", "A4s", "QJo", "K8s", "66", "A3s", "J9s", "KTo", "A9o",
-        "T8s", "A2s", "K7s", "Q8s", "98s", "55", "K6s", "J8s", "QTo", "A8o",
-        "87s", "K5s", "97s", "JTo", "A7o", "44", "K9o", "T9o", "Q7s", "K4s",
-        "A5o", "76s", "T7s", "A6o", "86s", "33", "K3s", "Q6s", "A4o", "J7s",
-        "Q9o", "K2s", "96s", "65s", "22", "A3o", "Q5s", "75s", "J9o", "T8o",
-        "K8o", "A2o", "54s", "Q4s", "85s", "J6s", "T6s", "98o", "Q3s", "K7o",
-        "64s", "74s", "Q2s", "J5s", "K6o", "87o", "53s", "95s", "Q8o", "J8o",
-        "J4s", "T5s", "K5o", "63s", "J3s", "43s", "76o", "T4s", "97o", "84s",
-        "J2s", "K4o", "52s", "T3s", "73s", "94s", "86o", "Q7o", "T7o", "K3o",
-        "T2s", "62s", "42s", "93s", "J7o", "K2o", "65o", "96o", "Q6o", "83s",
-        "54o", "92s", "75o", "32s", "72s", "82s", "Q5o", "85o", "Q4o", "J6o",
-        "T6o", "64o", "Q3o", "53o", "74o", "J5o", "Q2o", "95o", "J4o", "43o",
-        "63o", "T5o", "84o", "J3o", "52o", "T4o", "94o", "J2o", "73o", "T3o",
-        "42o", "62o", "93o", "T2o", "83o", "92o", "32o", "72o", "82o"
+        "AA", "KK", "QQ", "JJ", "TT", "AKs", "99", "AQs", "AJs", "AKo",
+        "KQs", "88", "ATs", "AQo", "KJs", "QJs", "KTs", "KQo", "AJo", "QTs",
+        "A9s", "77", "JTs", "ATo", "KJo", "A8s", "K9s", "QJo", "KTo", "A7s",
+        "Q9s", "A5s", "66", "J9s", "QTo", "A9o", "T9s", "A6s", "A4s", "JTo",
+        "K8s", "A3s", "K7s", "A8o", "Q8s", "K9o", "A2s", "K6s", "J8s", "T8s",
+        "A7o", "55", "Q9o", "98s", "K5s", "A5o", "J9o", "K4s", "T9o", "Q7s",
+        "A6o", "A4o", "Q6s", "K8o", "J7s", "T7s", "K3s", "97s", "87s", "K7o",
+        "44", "Q8o", "A3o", "Q5s", "K2s", "J8o", "Q4s", "A2o", "J6s", "T8o",
+        "K6o", "98o", "76s", "T6s", "86s", "Q3s", "96s", "J5s", "K5o", "Q2s",
+        "33", "Q7o", "J4s", "65s", "J7o", "T7o", "75s", "K4o", "J3s", "T5s",
+        "Q6o", "85s", "97o", "95s", "87o", "K3o", "J2s", "T4s", "54s", "Q5o",
+        "K2o", "64s", "T3s", "22", "74s", "Q4o", "T2s", "84s", "76o", "94s",
+        "J6o", "86o", "T6o", "53s", "96o", "93s", "Q3o", "J5o", "63s", "43s",
+        "92s", "Q2o", "73s", "83s", "J4o", "65o", "75o", "52s", "82s", "J3o",
+        "95o", "T5o", "85o", "42s", "T4o", "54o", "62s", "72s", "J2o", "32s",
+        "64o", "T3o", "74o", "T2o", "84o", "94o", "53o", "93o", "63o", "43o",
+        "92o", "73o", "83o", "52o", "82o", "62o", "42o", "72o", "32o"
     ];
 
     private static readonly HandRange[] PreparsedHands = [.. Ordered169.Select(RangeParser.Parse)];

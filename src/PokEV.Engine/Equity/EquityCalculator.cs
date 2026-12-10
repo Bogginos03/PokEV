@@ -17,7 +17,8 @@ public static class EquityCalculator
         IReadOnlyList<string> playerRanges,
         string? board = null,
         string? deadCards = null,
-        EquityOptions? options = null)
+        EquityOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(playerRanges);
 
@@ -29,14 +30,15 @@ public static class EquityCalculator
 
         var boardCards = Card.ParseCards(board);
         var dead = Card.ParseCards(deadCards);
-        return Calculate(parsedRanges, boardCards, dead, options);
+        return Calculate(parsedRanges, boardCards, dead, options, cancellationToken);
     }
 
     public static EquityResult Calculate(
         IReadOnlyList<HandRange> playerRanges,
         IReadOnlyList<Card>? board = null,
         IReadOnlyList<Card>? deadCards = null,
-        EquityOptions? options = null)
+        EquityOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(playerRanges);
         if (playerRanges.Count < 2)
@@ -118,7 +120,8 @@ public static class EquityCalculator
                 baseDeadMask.Bits,
                 cardsToDeal,
                 boardRunoutsPerMatchup,
-                options);
+                options,
+                cancellationToken);
         }
 
         return RunMonteCarlo(
@@ -126,7 +129,8 @@ public static class EquityCalculator
             boardMask.Bits,
             baseDeadMask.Bits,
             cardsToDeal,
-            options);
+            options,
+            cancellationToken);
     }
 
     private readonly record struct ValidMatchup(ulong[] HandMasks, ulong CombinedHandsMask, double Weight);
@@ -197,7 +201,8 @@ public static class EquityCalculator
         ulong baseDeadMask,
         int cardsToDeal,
         long boardRunoutsPerMatchup,
-        EquityOptions options)
+        EquityOptions options,
+        CancellationToken cancellationToken)
     {
         int playerCount = filteredRanges.Length;
         long totalRunouts = matchups.Count * boardRunoutsPerMatchup;
@@ -211,9 +216,11 @@ public static class EquityCalculator
         if (runParallel)
         {
             object mergeLock = new();
+            var parallelOptions = new ParallelOptions { CancellationToken = cancellationToken };
             Parallel.For(
                 0,
                 matchups.Count,
+                parallelOptions,
                 () => (
                     Win: new double[playerCount],
                     Tie: new double[playerCount],
@@ -223,6 +230,11 @@ public static class EquityCalculator
                     Weight: 0.0),
                 (mIdx, _, local) =>
                 {
+                    if ((mIdx & 31) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
                     var matchup = matchups[mIdx];
                     for (int p = 0; p < playerCount; p++)
                     {
@@ -262,6 +274,11 @@ public static class EquityCalculator
             var playerBoardMasks = new ulong[playerCount];
             for (int mIdx = 0; mIdx < matchups.Count; mIdx++)
             {
+                if ((mIdx & 31) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 var matchup = matchups[mIdx];
                 for (int p = 0; p < playerCount; p++)
                 {
@@ -409,7 +426,8 @@ public static class EquityCalculator
         ulong boardMask,
         ulong baseDeadMask,
         int cardsToDeal,
-        EquityOptions options)
+        EquityOptions options,
+        CancellationToken cancellationToken)
     {
         int playerCount = filteredRanges.Length;
         int totalSamples = options.MonteCarloSamples;
@@ -490,6 +508,11 @@ public static class EquityCalculator
 
             for (int s = 0; s < workerSamples; s++)
             {
+                if ((s & 4095) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 ulong playersMask = 0;
                 if (jointMatchupTable is not null && jointMatchups is not null)
                 {
@@ -588,7 +611,7 @@ public static class EquityCalculator
         }
         else
         {
-            Parallel.For(0, workerCount, RunWorker);
+            Parallel.For(0, workerCount, new ParallelOptions { CancellationToken = cancellationToken }, RunWorker);
         }
 
         return BuildResult(

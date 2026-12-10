@@ -16,18 +16,27 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Title, Undo/Redo, Summary Badge -->
+        <!-- Row 0: Title, Suit Brush Badge, Undo/Redo, Summary Badge -->
         <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource SecondaryButton}"
+                        Command="{Binding ClearSuitBrushCommand}"
+                        Content="{Binding ActiveSuitBrushLabel}"
+                        Padding="7,3" Margin="0,0,4,0" FontSize="11" FontWeight="Bold"
+                        Foreground="#7C3AED" BorderBrush="#C4B5FD" Background="#F5F3FF"
+                        Visibility="{Binding HasActiveSuitBrush, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Pinceau d'enseigne actif · Alt+S/C/H/D pour basculer ou cliquer pour tout afficher" />
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding UndoCommand}" Content="↶" Padding="7,3" Margin="4,0,3,0"
                         ToolTip="Annuler la dernière modification · Ctrl+Z" FontWeight="Bold" />
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RedoCommand}" Content="↷" Padding="7,3" Margin="0,0,6,0"
                         ToolTip="Rétablir la modification · Ctrl+Y" FontWeight="Bold" />
-                <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="5" Padding="8,3">
+                <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="5" Padding="8,3"
+                        Visibility="{Binding ShowSummaryBadge, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="{Binding SummaryText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#047857" />
                 </Border>
             </StackPanel>
-            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Visibility="{Binding ShowHeaderTitle, Converter={StaticResource BoolToVis}}" />
         </DockPanel>
 
         <!-- Row 1: Dual-Handle Preflop Strength Interval Slider (Red | Green | Blue) -->
@@ -85,7 +94,7 @@
               LostMouseCapture="MatrixHostGrid_LostMouseCapture">
             <ItemsControl x:Name="MatrixGrid"
                           ItemsSource="{Binding Cells}"
-                          MinHeight="270"
+                          MinHeight="380"
                           Background="Transparent">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -99,31 +108,28 @@
                                 BorderThickness="{Binding CellBorderThickness}"
                                 Opacity="{Binding CellOpacity}"
                                 Cursor="{Binding CellCursor}"
-                                CornerRadius="3"
-                                Margin="0.8"
+                                CornerRadius="3.5"
+                                Margin="0.65"
                                 ClipToBounds="True"
                                 ToolTip="{Binding TooltipText}"
                                 MouseEnter="Cell_MouseEnter">
                             <Grid>
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <TextBlock Text="{Binding Label}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding SubLabel}" FontSize="7.5" Foreground="{Binding CellTextBrush}" HorizontalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <Trigger Property="Text" Value="">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
+                                <TextBlock Text="{Binding Label}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding CellTextBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2" />
 
-                                <!-- Proportional frequency / combo fill indicator bar -->
+                                <!-- Bottom-Left Frequency (%) & Bottom-Right Effective/Available Combos -->
+                                <Grid VerticalAlignment="Bottom" Margin="2.5,0,2.5,3"
+                                      Visibility="{Binding HasBottomMeta, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding BottomLeftFrequencyText}" FontSize="6.8" FontWeight="Bold"
+                                               Foreground="{Binding CellTextBrush}" HorizontalAlignment="Left" />
+                                    <TextBlock Text="{Binding BottomRightCombosText}" FontSize="6.8" FontWeight="SemiBold"
+                                               Foreground="{Binding CellTextBrush}" HorizontalAlignment="Right" />
+                                </Grid>
+
+                                <!-- Proportional frequency / combo fill or active-filter underline bar -->
                                 <Border VerticalAlignment="Bottom"
                                         HorizontalAlignment="Stretch"
-                                        Height="2.5"
+                                        Height="{Binding UnderlineHeight}"
                                         Background="{Binding FillAccentBrush}"
                                         RenderTransformOrigin="0,0.5"
                                         Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
@@ -188,8 +194,13 @@
                         ToolTip="Ajouter toutes les mains Broadway" />
                 <Button Style="{StaticResource ChipButton}" Content="Suited" Command="{Binding AddSuitedCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
                         ToolTip="Ajouter toutes les mains assorties" />
-                <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,0,3"
+                <Button Style="{StaticResource DangerButton}" Content="Vider" Command="{Binding ClearCommand}" Padding="9,3.5" FontSize="11" Margin="0,0,5,3"
                         ToolTip="Vider la matrice" />
+                <Button Style="{StaticResource BlueSubtleButton}" Command="{Binding OpenLibraryCommand}" Padding="8,3.5" Height="25" Margin="0,0,0,3"
+                        ToolTip="Ouvrir mes ranges enregistrées et prédéfinies">
+                    <Path Data="M14,2H6C4.9,2 4,2.9 4,4V20C4,21.1 4.9,22 6,22H18C19.1,22 20,21.1 20,20V8L14,2M18,20H6V4H13V9H18V20Z"
+                          Fill="#1D4ED8" Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Button>
             </WrapPanel>
             <TextBlock Text="Astuce : Shift + Molette sur une case pour ajuster le poids · Shift + Glisser vers une autre case · Clic droit : combos par enseignes."
                        Foreground="#64748B"
@@ -260,11 +271,26 @@
                                                     Padding="8,5"
                                                     MinWidth="58">
                                                 <Grid>
-                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Card1Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
-                                                        <TextBlock Text="{Binding Card1Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card1Brush}" Margin="1,0,4,0" />
-                                                        <TextBlock Text="{Binding Card2Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
-                                                        <TextBlock Text="{Binding Card2Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card2Brush}" Margin="1,0,0,0" />
+                                                    <StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding Card1Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
+                                                            <TextBlock Text="{Binding Card1Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card1Brush}" Margin="1,0,4,0" />
+                                                            <TextBlock Text="{Binding Card2Text}" FontSize="12.5" FontWeight="Bold" Foreground="#0F172A" />
+                                                            <TextBlock Text="{Binding Card2Suit}" FontSize="12.5" FontWeight="Bold" Foreground="{Binding Card2Brush}" Margin="1,0,0,0" />
+                                                        </StackPanel>
+                                                        <Border Background="{Binding FilterOwnerBrush}"
+                                                                CornerRadius="3"
+                                                                Padding="4,0.5"
+                                                                Margin="0,2,0,0"
+                                                                HorizontalAlignment="Center"
+                                                                Visibility="{Binding HasFilterOwnerBadge, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{Binding FilterOwnerLabel}"
+                                                                       FontSize="8.5"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="White"
+                                                                       MaxWidth="64"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </Border>
                                                     </StackPanel>
                                                     <Ellipse Width="6"
                                                              Height="6"

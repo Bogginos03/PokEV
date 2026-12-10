@@ -2,19 +2,29 @@ using PokEV.Engine.Combos;
 
 namespace PokEV.Engine.Evaluation;
 
+public enum FilterPassMode
+{
+    OnlyFiltered = 0,
+    OutsideFilters = 1
+}
+
 public sealed record ColorFilterDefinition(
     int Index,
     string Name,
     IReadOnlySet<string> SelectedCategoryKeys,
     IReadOnlySet<short> ManualIncludedComboIds,
     IReadOnlySet<short> ManualExcludedComboIds,
-    bool IsReversed)
+    bool IsReversed,
+    double WeightPercent = 100.0,
+    bool IsEnabled = true,
+    int PriorityOrder = int.MaxValue)
 {
     public bool HasSelections =>
-        SelectedCategoryKeys.Count > 0 ||
-        ManualIncludedComboIds.Count > 0 ||
-        ManualExcludedComboIds.Count > 0 ||
-        IsReversed;
+        IsEnabled &&
+        (SelectedCategoryKeys.Count > 0 ||
+         ManualIncludedComboIds.Count > 0 ||
+         ManualExcludedComboIds.Count > 0 ||
+         IsReversed);
 }
 
 public sealed record ColorFilterEvaluation(
@@ -23,7 +33,9 @@ public sealed record ColorFilterEvaluation(
     HandRange AssignedRange,
     int AssignedComboCount,
     double AssignedWeight,
-    double AssignedPercentage);
+    double AssignedPercentage,
+    double FilterWeightPercent = 100.0,
+    bool IsEnabled = true);
 
 public sealed record StreetFilterResult(
     HandRange InputRange,
@@ -32,36 +44,50 @@ public sealed record StreetFilterResult(
     IReadOnlyList<ColorFilterEvaluation> Filters,
     HandRange UnassignedRange,
     double UnassignedPercentage,
-    IReadOnlyDictionary<short, int> ComboToFilterIndex);
+    IReadOnlyDictionary<short, int> ComboToFilterIndex,
+    FilterPassMode PassMode = FilterPassMode.OnlyFiltered);
 
 /// <summary>
 /// Flopzilla-style 5-color per-street filter evaluator supporting category selections,
-/// manual matrix combo overrides, per-filter Reverse inversion, and strict Flop -> Turn -> River continuity.
+/// manual matrix combo overrides, per-filter frequency multipliers, active/inactive states,
+/// per-filter Reverse inversion, include/exclude pass-through mode, and strict Flop -> Turn -> River continuity.
 /// </summary>
 public static class StreetFilterEvaluator
 {
     public static StreetFilterResult Evaluate(
         HandRange inputRange,
         IReadOnlyList<PostflopCategoryResult> streetCategories,
-        IReadOnlyList<ColorFilterDefinition> filters)
+        IReadOnlyList<ColorFilterDefinition> filters,
+        FilterPassMode passMode = FilterPassMode.OnlyFiltered)
     {
         ArgumentNullException.ThrowIfNull(inputRange);
         ArgumentNullException.ThrowIfNull(streetCategories);
         ArgumentNullException.ThrowIfNull(filters);
 
+        bool anyFilterActive = filters.Any(f => f.HasSelections);
+
         if (inputRange.IsEmpty)
         {
             var emptyEvals = filters
-                .Select(f => new ColorFilterEvaluation(f.Index, f.Name, HandRange.Empty, 0, 0.0, 0.0))
+                .Select(f => new ColorFilterEvaluation(
+                    f.Index,
+                    f.Name,
+                    HandRange.Empty,
+                    0,
+                    0.0,
+                    0.0,
+                    f.WeightPercent,
+                    f.IsEnabled))
                 .ToList();
             return new StreetFilterResult(
                 inputRange,
                 HandRange.Empty,
-                HasActiveFilters: filters.Any(f => f.HasSelections),
+                HasActiveFilters: anyFilterActive,
                 emptyEvals,
                 HandRange.Empty,
                 UnassignedPercentage: 0.0,
-                new Dictionary<short, int>());
+                new Dictionary<short, int>(),
+                passMode);
         }
 
         var categoryCombos = new Dictionary<string, HashSet<short>>(streetCategories.Count, StringComparer.Ordinal);
@@ -75,9 +101,7 @@ public static class StreetFilterEvaluator
             categoryCombos[cat.Key] = set;
         }
 
-        bool anyFilterActive = filters.Any(f => f.HasSelections);
         var perFilterMatched = new HashSet<short>[filters.Count];
-
         for (int i = 0; i < filters.Count; i++)
         {
             var f = filters[i];
@@ -96,8 +120,9 @@ public static class StreetFilterEvaluator
                     }
                 }
 
-                bool rawSelected = (inCategory || f.ManualIncludedComboIds.Contains(id))
-                                   && !f.ManualExcludedComboIds.Contains(id);
+                bool rawSelected = f.IsReversed
+                    ? ((inCategory || f.ManualIncludedComboIds.Contains(id)) && !f.ManualExcludedComboIds.Contains(id))
+                    : (inCategory || (f.ManualIncludedComboIds.Contains(id) && !f.ManualExcludedComboIds.Contains(id)));
 
                 bool finalSelected = f.IsReversed ? !rawSelected : rawSelected;
                 if (finalSelected)
@@ -109,36 +134,81 @@ public static class StreetFilterEvaluator
             perFilterMatched[i] = matched;
         }
 
-        // Partition inputRange disjointly across filters [0..4] + Unassigned (Gray) so Pie Chart sums strictly to 100%
+        // Order filters by user selection priority (earlier claimed filters keep strict priority over newer ones)
+        var orderedIndices = filters
+            .Select((f, idx) => (Pos: idx, Order: f.PriorityOrder == int.MaxValue ? f.Index : f.PriorityOrder, f.Index))
+            .OrderBy(x => x.Order)
+            .ThenBy(x => x.Index)
+            .Select(x => x.Pos)
+            .ToArray();
+
+        // Partition each combo's weight across all filters with selections [0..4] + Unassigned.
+        // Inactive filters (!IsEnabled) remain visible in stats/matrix/pie chart, while their weight can pass through in OutsideFilters.
         var comboToFilter = new Dictionary<short, int>(inputRange.Count);
         var perFilterCombos = new List<WeightedCombo>[filters.Count];
         for (int i = 0; i < filters.Count; i++) perFilterCombos[i] = [];
 
         var unassignedCombos = new List<WeightedCombo>();
-        var retainedCombos = new List<WeightedCombo>();
+        var activeRetainedCombos = new List<WeightedCombo>();
+        var outsidePassCombos = new List<WeightedCombo>();
 
         foreach (var wc in inputRange.CombosSpan)
         {
             short id = wc.Combo.Id;
-            int ownerIdx = -1;
-            for (int fIdx = 0; fIdx < filters.Count; fIdx++)
+            double remainingW = wc.Weight;
+            double activeTaken = 0.0;
+            double inactiveTaken = 0.0;
+            int dominantOwner = -1;
+            double dominantTaken = 0.0;
+
+            for (int ordPos = 0; ordPos < orderedIndices.Length; ordPos++)
             {
-                if (perFilterMatched[fIdx].Contains(id))
+                if (remainingW <= 1e-9) break;
+                int fIdx = orderedIndices[ordPos];
+                var f = filters[fIdx];
+                if (!perFilterMatched[fIdx].Contains(id)) continue;
+
+                double filterFactor = Math.Clamp(f.WeightPercent / 100.0, 0.0, 1.0);
+                double taken = remainingW * filterFactor;
+                if (taken <= 1e-9) continue;
+
+                perFilterCombos[fIdx].Add(new WeightedCombo(wc.Combo, taken));
+                if (f.IsEnabled)
                 {
-                    ownerIdx = fIdx;
-                    break;
+                    activeTaken += taken;
+                }
+                else
+                {
+                    inactiveTaken += taken;
+                }
+
+                remainingW -= taken;
+                if (taken > dominantTaken)
+                {
+                    dominantTaken = taken;
+                    dominantOwner = fIdx;
                 }
             }
 
-            if (ownerIdx >= 0)
+            if (dominantOwner >= 0)
             {
-                comboToFilter[id] = ownerIdx;
-                perFilterCombos[ownerIdx].Add(wc);
-                retainedCombos.Add(wc);
+                comboToFilter[id] = dominantOwner;
             }
-            else
+
+            if (activeTaken > 1e-9)
             {
-                unassignedCombos.Add(wc);
+                activeRetainedCombos.Add(new WeightedCombo(wc.Combo, activeTaken));
+            }
+
+            double outsideW = remainingW + inactiveTaken;
+            if (outsideW > 1e-9)
+            {
+                outsidePassCombos.Add(new WeightedCombo(wc.Combo, outsideW));
+            }
+
+            if (remainingW > 1e-9)
+            {
+                unassignedCombos.Add(new WeightedCombo(wc.Combo, remainingW));
             }
         }
 
@@ -154,7 +224,9 @@ public static class StreetFilterEvaluator
                 range,
                 range.Count,
                 range.TotalWeight,
-                pct));
+                pct,
+                filters[i].WeightPercent,
+                filters[i].IsEnabled));
         }
 
         var unassignedRange = HandRange.FromCombos(unassignedCombos);
@@ -162,10 +234,12 @@ public static class StreetFilterEvaluator
             ? PercentageFormatter.ClampPercent(unassignedRange.TotalWeight / totalWeight * 100.0)
             : 0.0;
 
-        // If no filter is active on this street, all combos flow forward to the next street
-        var retainedUnion = anyFilterActive
-            ? HandRange.FromCombos(retainedCombos)
-            : inputRange;
+        bool anyEnabledWithSelections = filters.Any(f => f.IsEnabled && f.HasSelections);
+        HandRange retainedUnion = !anyFilterActive
+            ? inputRange
+            : (passMode == FilterPassMode.OutsideFilters
+                ? HandRange.FromCombos(outsidePassCombos)
+                : (anyEnabledWithSelections ? HandRange.FromCombos(activeRetainedCombos) : HandRange.Empty));
 
         return new StreetFilterResult(
             inputRange,
@@ -174,6 +248,7 @@ public static class StreetFilterEvaluator
             evaluations,
             unassignedRange,
             unassignedPct,
-            comboToFilter);
+            comboToFilter,
+            passMode);
     }
 }

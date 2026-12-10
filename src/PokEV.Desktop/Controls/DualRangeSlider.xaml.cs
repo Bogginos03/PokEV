@@ -114,6 +114,8 @@ public partial class DualRangeSlider : UserControl
 
         DragStarted?.Invoke(this, EventArgs.Empty);
         RootGrid.CaptureMouse();
+        Panel.SetZIndex(LowerThumb, _activeThumb == ActiveDragThumb.Lower ? 2 : 1);
+        Panel.SetZIndex(UpperThumb, _activeThumb == ActiveDragThumb.Upper ? 2 : 1);
         ApplyPointerPosition(pos.X);
         e.Handled = true;
     }
@@ -121,6 +123,11 @@ public partial class DualRangeSlider : UserControl
     private void RootGrid_MouseMove(object sender, MouseEventArgs e)
     {
         if (_activeThumb == ActiveDragThumb.None) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            FinishDrag(e.GetPosition(TrackCanvas).X);
+            return;
+        }
         ApplyPointerPosition(e.GetPosition(TrackCanvas).X);
     }
 
@@ -128,11 +135,19 @@ public partial class DualRangeSlider : UserControl
     {
         if (_activeThumb == ActiveDragThumb.None) return;
 
-        ApplyPointerPosition(e.GetPosition(TrackCanvas).X);
-        _activeThumb = ActiveDragThumb.None;
-        RootGrid.ReleaseMouseCapture();
-        DragCompleted?.Invoke(this, EventArgs.Empty);
+        FinishDrag(e.GetPosition(TrackCanvas).X);
         e.Handled = true;
+    }
+
+    private void FinishDrag(double x)
+    {
+        ApplyPointerPosition(x);
+        _activeThumb = ActiveDragThumb.None;
+        if (RootGrid.IsMouseCaptured)
+        {
+            RootGrid.ReleaseMouseCapture();
+        }
+        DragCompleted?.Invoke(this, EventArgs.Empty);
     }
 
     private void ApplyPointerPosition(double x)

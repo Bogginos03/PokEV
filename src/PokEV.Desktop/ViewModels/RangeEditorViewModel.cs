@@ -28,18 +28,23 @@ public sealed class MatrixCellViewModel : ObservableObject
     private static readonly Brush ShiftCopyHighlightBorder = CreateFrozenBrush(0x05, 0x96, 0x69);
     private static readonly Brush ShiftCopyHighlightBg = CreateFrozenBrush(0xD1, 0xFA, 0xE5);
 
-    private static readonly Brush DarkTextBrush = CreateFrozenBrush(0x1E, 0x29, 0x3B);
+    private static readonly Brush DarkTextBrush = CreateFrozenBrush(0x0F, 0x17, 0x2A);
     private static readonly Brush PairMutedTextBrush = CreateFrozenBrush(0x92, 0x40, 0x0E);
     private static readonly Brush SuitedMutedTextBrush = CreateFrozenBrush(0x06, 0x5F, 0x46);
     private static readonly Brush OffsuitMutedTextBrush = CreateFrozenBrush(0x37, 0x30, 0xA3);
     private static readonly Brush LightTextBrush = CreateFrozenBrush(0xFF, 0xFF, 0xFF);
+    private static readonly Brush ContrastFocusBorder = CreateFrozenBrush(0x0F, 0x17, 0x2A);
 
     private int _activeCombos;
     private double _averageWeight;
+    private double _totalWeight;
+    private double _handFrequency;
     private bool _isUniform;
     private bool _isPreviewHighlighted;
     private bool _isShiftCopyHighlighted;
     private Color? _filterOverrideColor;
+    private Color? _isolatedBaseColor;
+    private Color? _filterUnderlineColor;
     private bool _isDimmedGray;
     private bool _isFilterMode;
 
@@ -78,12 +83,25 @@ public sealed class MatrixCellViewModel : ObservableObject
     public bool IsOutOfRangeFilterDisabled => _isFilterMode && !IsSelected;
     public double CellOpacity => IsOutOfRangeFilterDisabled ? 0.30 : 1.0;
     public Cursor CellCursor => IsOutOfRangeFilterDisabled ? Cursors.Arrow : Cursors.Hand;
-    public double FillFraction => IsSelected ? Math.Clamp(AverageWeight, 0.0, 1.0) : 0.0;
+    public double FillFraction => _filterUnderlineColor is not null && IsSelected
+        ? 1.0
+        : (IsSelected ? Math.Clamp(AverageWeight, 0.0, 1.0) : 0.0);
+    public double UnderlineHeight => _filterUnderlineColor is not null && IsSelected ? 4.0 : 2.5;
 
     public Brush FillAccentBrush
     {
         get
         {
+            if (_filterUnderlineColor is Color ul)
+            {
+                return CreateFrozenBrush(ul.R, ul.G, ul.B);
+            }
+
+            if (_isolatedBaseColor is Color iso)
+            {
+                return CreateFrozenBrush(iso.R, iso.G, iso.B);
+            }
+
             if (_filterOverrideColor is Color fc)
             {
                 return CreateFrozenBrush(fc.R, fc.G, fc.B);
@@ -132,54 +150,69 @@ public sealed class MatrixCellViewModel : ObservableObject
     {
         get
         {
-            if (IsShiftCopyHighlighted && !IsSelected)
-            {
-                return ShiftCopyHighlightBg;
-            }
+            Color c = GetEffectiveBackgroundColor();
+            return CreateFrozenBrush(c.R, c.G, c.B);
+        }
+    }
 
-            if (!IsSelected)
-            {
-                if (IsOutOfRangeFilterDisabled) return CreateFrozenBrush(0xE2, 0xE8, 0xF0);
-                if (IsPreviewHighlighted) return PreviewUnselectedBg;
-                return IsPair ? PairUnselectedBrush : (IsSuited ? SuitedUnselectedBrush : OffsuitUnselectedBrush);
-            }
+    private Color GetEffectiveBackgroundColor()
+    {
+        if (IsShiftCopyHighlighted && !IsSelected)
+        {
+            return Color.FromRgb(0xD1, 0xFA, 0xE5);
+        }
 
-            if (_isDimmedGray)
-            {
-                return CreateFrozenBrush(0xE2, 0xE8, 0xF0);
-            }
-
-            double t = Math.Clamp(AverageWeight, 0.08, 1.0);
-            if (_filterOverrideColor is Color fc)
-            {
-                // Vibrant highlight for filter-selected hands so they pop cleanly
-                double highlightStrength = 0.45 + 0.55 * t;
-                byte fr = (byte)(0xFF + (fc.R - 0xFF) * highlightStrength);
-                byte fg = (byte)(0xFF + (fc.G - 0xFF) * highlightStrength);
-                byte fb = (byte)(0xFF + (fc.B - 0xFF) * highlightStrength);
-                return CreateFrozenBrush(fr, fg, fb);
-            }
-
-            Color baseTint = IsPair
+        if (!IsSelected)
+        {
+            if (IsOutOfRangeFilterDisabled) return Color.FromRgb(0xE2, 0xE8, 0xF0);
+            if (IsPreviewHighlighted) return Color.FromRgb(0xDB, 0xEA, 0xFE);
+            return IsPair
                 ? Color.FromRgb(0xFE, 0xF3, 0xC7)
                 : IsSuited
-                    ? Color.FromRgb(0xD1, 0xFA, 0xE5)
-                    : Color.FromRgb(0xE0, 0xE7, 0xFF);
-
-            Color richColor = IsPair
-                ? Color.FromRgb(0xD9, 0x77, 0x06)
-                : IsSuited
-                    ? Color.FromRgb(0x05, 0x96, 0x69)
-                    : Color.FromRgb(0x4F, 0x46, 0xE5);
-
-            byte r = (byte)(baseTint.R + (richColor.R - baseTint.R) * t);
-            byte g = (byte)(baseTint.G + (richColor.G - baseTint.G) * t);
-            byte b = (byte)(baseTint.B + (richColor.B - baseTint.B) * t);
-
-            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-            brush.Freeze();
-            return brush;
+                    ? Color.FromRgb(0xEC, 0xFD, 0xF5)
+                    : Color.FromRgb(0xEE, 0xF2, 0xFF);
         }
+
+        if (_isolatedBaseColor is Color iso)
+        {
+            double isoStrength = 0.55 + 0.45 * Math.Clamp(AverageWeight, 0.15, 1.0);
+            byte ir = (byte)(0xFF + (iso.R - 0xFF) * isoStrength);
+            byte ig = (byte)(0xFF + (iso.G - 0xFF) * isoStrength);
+            byte ib = (byte)(0xFF + (iso.B - 0xFF) * isoStrength);
+            return Color.FromRgb(ir, ig, ib);
+        }
+
+        if (_isDimmedGray)
+        {
+            return Color.FromRgb(0xE2, 0xE8, 0xF0);
+        }
+
+        double t = Math.Clamp(AverageWeight, 0.08, 1.0);
+        if (_filterOverrideColor is Color fc)
+        {
+            double highlightStrength = 0.45 + 0.55 * t;
+            byte fr = (byte)(0xFF + (fc.R - 0xFF) * highlightStrength);
+            byte fg = (byte)(0xFF + (fc.G - 0xFF) * highlightStrength);
+            byte fb = (byte)(0xFF + (fc.B - 0xFF) * highlightStrength);
+            return Color.FromRgb(fr, fg, fb);
+        }
+
+        Color baseTint = IsPair
+            ? Color.FromRgb(0xFE, 0xF3, 0xC7)
+            : IsSuited
+                ? Color.FromRgb(0xD1, 0xFA, 0xE5)
+                : Color.FromRgb(0xE0, 0xE7, 0xFF);
+
+        Color richColor = IsPair
+            ? Color.FromRgb(0xD9, 0x77, 0x06)
+            : IsSuited
+                ? Color.FromRgb(0x05, 0x96, 0x69)
+                : Color.FromRgb(0x4F, 0x46, 0xE5);
+
+        byte r = (byte)(baseTint.R + (richColor.R - baseTint.R) * t);
+        byte g = (byte)(baseTint.G + (richColor.G - baseTint.G) * t);
+        byte b = (byte)(baseTint.B + (richColor.B - baseTint.B) * t);
+        return Color.FromRgb(r, g, b);
     }
 
     public Brush CellBorder
@@ -187,33 +220,34 @@ public sealed class MatrixCellViewModel : ObservableObject
         get
         {
             if (IsShiftCopyHighlighted) return ShiftCopyHighlightBorder;
-            if (IsPreviewHighlighted) return PreviewHighlightBorder;
+            if (IsPreviewHighlighted) return IsSelected ? ContrastFocusBorder : PreviewHighlightBorder;
             if (!IsSelected)
             {
                 if (IsOutOfRangeFilterDisabled) return CreateFrozenBrush(0xCB, 0xD5, 0xE1);
                 return IsPair ? PairUnselectedBorder : (IsSuited ? SuitedUnselectedBorder : OffsuitUnselectedBorder);
             }
+            if (_isolatedBaseColor is Color) return CreateFrozenBrush(0xA2, 0x1C, 0xAF);
             if (_isDimmedGray) return CreateFrozenBrush(0x94, 0xA3, 0xB8);
-            if (_filterOverrideColor is Color fc) return CreateFrozenBrush(fc.R, fc.G, fc.B);
+            if (_filterOverrideColor is Color fc) return CreateFrozenBrush((byte)(fc.R * 0.72), (byte)(fc.G * 0.72), (byte)(fc.B * 0.72));
             return IsPair ? PairSelectedBorder : (IsSuited ? SuitedSelectedBorder : OffsuitSelectedBorder);
         }
     }
 
     public double CellBorderThickness =>
-        (IsShiftCopyHighlighted || IsPreviewHighlighted) ? 2.0 :
-        (_filterOverrideColor is not null && IsSelected ? 1.6 : 1.0);
+        (IsShiftCopyHighlighted || IsPreviewHighlighted) ? 2.2 :
+        ((_isolatedBaseColor is not null || _filterOverrideColor is not null) && IsSelected ? 1.6 : 1.0);
 
     public Brush CellTextBrush
     {
         get
         {
             if (IsOutOfRangeFilterDisabled) return CreateFrozenBrush(0x94, 0xA3, 0xB8);
-            if (_isDimmedGray && IsSelected) return CreateFrozenBrush(0x33, 0x41, 0x55);
-            if (_filterOverrideColor is not null && IsSelected)
+            if (IsSelected)
             {
-                return AverageWeight >= 0.42 ? LightTextBrush : DarkTextBrush;
+                Color bg = GetEffectiveBackgroundColor();
+                double luminance = (0.299 * bg.R) + (0.587 * bg.G) + (0.114 * bg.B);
+                return luminance < 156.0 ? LightTextBrush : DarkTextBrush;
             }
-            if (IsSelected && AverageWeight >= 0.50) return LightTextBrush;
             if (IsShiftCopyHighlighted || IsPreviewHighlighted) return DarkTextBrush;
             return IsPair ? PairMutedTextBrush : (IsSuited ? SuitedMutedTextBrush : OffsuitMutedTextBrush);
         }
@@ -224,10 +258,37 @@ public sealed class MatrixCellViewModel : ObservableObject
         get
         {
             if (!IsSelected) return string.Empty;
-            if (_isUniform) return AverageWeight >= 0.999 ? string.Empty : $"{AverageWeight * 100:0}%";
+            if (_isUniform) return _handFrequency >= 0.999 ? string.Empty : $"{_handFrequency * 100:0}%";
             return $"{ActiveCombos}/{MaxCombos}";
         }
     }
+
+    public string BottomLeftFrequencyText
+    {
+        get
+        {
+            if (!IsSelected) return string.Empty;
+            return _handFrequency < 0.999 ? $"{_handFrequency * 100:0}%" : string.Empty;
+        }
+    }
+
+    public string BottomRightCombosText
+    {
+        get
+        {
+            if (!IsSelected) return string.Empty;
+            if (ActiveCombos < MaxCombos)
+            {
+                return $"{ActiveCombos}/{MaxCombos}";
+            }
+
+            return _handFrequency < 0.999 ? $"{ActiveCombos}" : string.Empty;
+        }
+    }
+
+    public bool HasBottomMeta => !string.IsNullOrEmpty(BottomLeftFrequencyText) || !string.IsNullOrEmpty(BottomRightCombosText);
+
+    public double HandFrequency => _handFrequency;
 
     public string TooltipText
     {
@@ -235,15 +296,25 @@ public sealed class MatrixCellViewModel : ObservableObject
         {
             string kind = IsPair ? "Paire" : (IsSuited ? "Suited" : "Offsuit");
             return IsSelected
-                ? $"{Label} · {kind} : {ActiveCombos}/{MaxCombos} combos · fréquence {PercentageFormatter.Format(AverageWeight * 100.0)}\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+"
-                : $"{Label} · {kind} : 0/{MaxCombos} combos\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+";
+                ? $"{Label} · {kind} : {ActiveCombos}/{MaxCombos} combos · freq. {PercentageFormatter.Format(_handFrequency * 100.0)} · {_totalWeight:0.##} c. effectifs\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+ · Alt+S/C/H/D : enseigne"
+                : $"{Label} · {kind} : 0/{MaxCombos} combos\nShift+Molette : ajuster · Shift+Glisser : copier le poids · Ctrl+Clic : {Label}+ · Alt+S/C/H/D : enseigne";
         }
     }
 
-    public void UpdateFromCell(MatrixCell cell, Color? filterOverrideColor = null, bool isDimmedGray = false, bool isFilterMode = false)
+    public void UpdateFromCell(
+        MatrixCell cell,
+        Color? filterOverrideColor = null,
+        bool isDimmedGray = false,
+        bool isFilterMode = false,
+        Color? isolatedBaseColor = null,
+        Color? filterUnderlineColor = null)
     {
         _isUniform = cell.IsUniform;
+        _totalWeight = cell.TotalWeight;
+        _handFrequency = cell.HandFrequency;
         _filterOverrideColor = filterOverrideColor;
+        _isolatedBaseColor = isolatedBaseColor;
+        _filterUnderlineColor = filterUnderlineColor;
         _isDimmedGray = isDimmedGray;
         _isFilterMode = isFilterMode;
         ActiveCombos = cell.ActiveCombos;
@@ -254,11 +325,15 @@ public sealed class MatrixCellViewModel : ObservableObject
         OnPropertyChanged(nameof(CellCursor));
         OnPropertyChanged(nameof(CellBorderThickness));
         OnPropertyChanged(nameof(FillFraction));
+        OnPropertyChanged(nameof(UnderlineHeight));
         OnPropertyChanged(nameof(FillAccentBrush));
         OnPropertyChanged(nameof(CellBackground));
         OnPropertyChanged(nameof(CellBorder));
         OnPropertyChanged(nameof(CellTextBrush));
         OnPropertyChanged(nameof(SubLabel));
+        OnPropertyChanged(nameof(BottomLeftFrequencyText));
+        OnPropertyChanged(nameof(BottomRightCombosText));
+        OnPropertyChanged(nameof(HasBottomMeta));
         OnPropertyChanged(nameof(TooltipText));
     }
 

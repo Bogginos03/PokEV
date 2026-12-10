@@ -50,31 +50,42 @@ public sealed class SavedRangeItemViewModel
     public string SummaryText { get; }
 }
 
+public enum AppSection
+{
+    FlopE = 0,
+    EquitE = 1,
+    Training = 2
+}
+
 public sealed class MainViewModel : ObservableObject
 {
+    private const int EquitEMonteCarloSamples = 1_000_000;
+    private const long EquitEExactRunoutThreshold = 1_000_000;
+
     private readonly JsonRangeRepository _repository;
     private readonly string _autoConfigPath;
+    private readonly InteractiveMatrixViewModel _fallbackMatrix = new();
     private AutoRangeLibrary _autoLibrary;
     private CancellationTokenSource? _calcCts;
 
-    private bool _isEquitEMode;
+    private AppSection _activeSection = AppSection.FlopE;
+    private AppSection _lastAnalysisSection = AppSection.FlopE;
+    private AppUserSettings _currentSettings;
     private bool _isCompactLayout;
     private GameFormat _selectedFormat = GameFormat.CashGame;
-    private IReadOnlyList<int> _availableStackDepths = [10, 25, 50, 100];
+    private IReadOnlyList<int> _availableStackDepths = [25, 50, 100];
     private int _selectedStackDepth = 100;
 
     private PlayerSlotViewModel? _selectedPlayer;
     private string _boardText = string.Empty;
     private string _deadCardsText = string.Empty;
     private string _boardError = string.Empty;
-    private string _statusText = "Prêt — choisissez vos ranges ou utilisez le mode Automatique.";
-    private bool _autoCalculate = true;
+    private string _statusText = "Prêt — calcul automatique à 1 000 000 itérations.";
     private bool _isCalculating;
-    private int _selectedSampleCount = 300_000;
     private string _selectedPresetCategory = "Toutes";
     private string _quickSaveName = string.Empty;
     private string _quickSaveCategory = "Mes ranges";
-    private bool _suppressActiveMatrixSync;
+    private bool _suppressAutoRecalc;
 
     public MainViewModel(
         JsonRangeRepository? repository = null,
@@ -84,6 +95,7 @@ public sealed class MainViewModel : ObservableObject
         _repository = repository ?? new JsonRangeRepository();
         _autoConfigPath = autoConfigPath ?? Path.Combine(AppContext.BaseDirectory, "Config", "auto_ranges.json");
         _autoLibrary = AutoRangeLibrary.LoadOrCreateDefault(_autoConfigPath);
+        _currentSettings = AppSettingsService.Load();
 
         Players = new ObservableCollection<PlayerSlotViewModel>();
         SavedRanges = new ObservableCollection<SavedRangeItemViewModel>();
@@ -91,17 +103,8 @@ public sealed class MainViewModel : ObservableObject
         StackDepthOptions = new ObservableCollection<StackDepthItemViewModel>();
         BoardPresets = PresetBoards.All;
 
-        ActivePlayerMatrix = new InteractiveMatrixViewModel();
-        ActivePlayerMatrix.AttachEditorTarget(OnActivePlayerMatrixEdited);
-        ActivePlayerMatrix.AttachBlockedCardsProvider(GetBlockedCardMaskForActivePlayer);
-        ActivePlayerMatrix.PaintStrokeCompleted += () =>
-        {
-            if (AutoCalculate)
-            {
-                _ = CalculateEquityAsync();
-            }
-        };
-        Postflop = new PostflopAnalyzerViewModel();
+        Postflop = new PostflopAnalyzerViewModel(_currentSettings);
+        Training = new TrainingViewModel(_autoLibrary);
 
         PresetCategories =
         [
@@ -109,10 +112,9 @@ public sealed class MainViewModel : ObservableObject
             .. PresetRanges.All.Select(p => p.Category).Distinct()
         ];
 
-        SampleCountOptions = [100_000, 300_000, 1_000_000];
-
-        SwitchToFlopECommand = new RelayCommand(() => IsEquitEMode = false);
-        SwitchToEquitECommand = new RelayCommand(() => IsEquitEMode = true);
+        SwitchToFlopECommand = new RelayCommand(() => ActiveSection = AppSection.FlopE);
+        SwitchToEquitECommand = new RelayCommand(() => ActiveSection = AppSection.EquitE);
+        SwitchToTrainingCommand = new RelayCommand(() => ActiveSection = AppSection.Training);
         SelectFormatCommand = new RelayCommand<string>(s =>
         {
             if (Enum.TryParse<GameFormat>(s, out var fmt))
@@ -121,11 +123,9 @@ public sealed class MainViewModel : ObservableObject
             }
         });
         SelectStackDepthCommand = new RelayCommand<int>(bb => SelectedStackDepth = bb);
-        ReloadAutoConfigCommand = new RelayCommand(ReloadAutoConfig);
         SendActiveToPostflopCommand = new RelayCommand(SendActivePlayerToPostflop);
 
-        CalculateCommand = new RelayCommand(() => _ = CalculateEquityAsync(), CanCalculate);
-        AddPlayerCommand = new RelayCommand(AddPlayer, () => Players.Count < 6);
+        AddPlayerCommand = new RelayCommand(AddPlayer, () => Players.Count < 4);
         RemovePlayerCommand = new RelayCommand<PlayerSlotViewModel>(RemovePlayer);
         ClearBoardCommand = new RelayCommand(() => BoardText = string.Empty);
         ClearDeadCardsCommand = new RelayCommand(() => DeadCardsText = string.Empty);
@@ -142,15 +142,17 @@ public sealed class MainViewModel : ObservableObject
         DeleteSavedRangeCommand = new RelayCommand<SavedRangeItemViewModel>(DeleteSavedRange);
         QuickSaveActiveRangeCommand = new RelayCommand(QuickSaveActiveRange);
 
-        var p1 = AddPlayerInternal("TT+, AJs+, KQo, 50%:A5s", isAutoMode: true);
-        p1.ConfigureAutoOptions(SelectedFormat, "CO", "Open Raise Standard");
-        p1.ApplyAutoRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+        _suppressAutoRecalc = true;
+        var p1 = AddPlayerInternal("TT+, AJs+, KQo, 50%:A5s");
+        p1.ConfigurePositions(SelectedFormat, "BTN");
+        p1.LoadStandardPositionRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
 
-        var p2 = AddPlayerInternal("99+, AQs+, AKo", isAutoMode: true);
-        p2.ConfigureAutoOptions(SelectedFormat, "BB", "Defend BB");
-        p2.ApplyAutoRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+        var p2 = AddPlayerInternal("99+, AQs+, AKo");
+        p2.ConfigurePositions(SelectedFormat, "BB");
+        p2.LoadStandardPositionRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
 
         SelectedPlayer = Players[0];
+        _suppressAutoRecalc = false;
 
         RefreshPresets();
         RefreshStackDepthOptions();
@@ -160,28 +162,28 @@ public sealed class MainViewModel : ObservableObject
 
         if (runInitialCalculation)
         {
-            _ = CalculateEquityAsync();
+            ScheduleEquityCalculation();
         }
     }
 
     public ObservableCollection<PlayerSlotViewModel> Players { get; }
+    public event Action<PlayerSlotViewModel>? PlayerLibraryRequested;
     public ObservableCollection<PresetItemViewModel> FilteredPresets { get; }
     public ObservableCollection<SavedRangeItemViewModel> SavedRanges { get; }
     public ObservableCollection<StackDepthItemViewModel> StackDepthOptions { get; }
     public IReadOnlyList<BoardPreset> BoardPresets { get; }
-    public InteractiveMatrixViewModel ActivePlayerMatrix { get; }
+    public InteractiveMatrixViewModel ActivePlayerMatrix => SelectedPlayer?.Matrix ?? _fallbackMatrix;
     public PostflopAnalyzerViewModel Postflop { get; }
+    public TrainingViewModel Training { get; }
     public IReadOnlyList<string> PresetCategories { get; }
-    public IReadOnlyList<int> SampleCountOptions { get; }
 
     public RelayCommand SwitchToFlopECommand { get; }
     public RelayCommand SwitchToEquitECommand { get; }
+    public RelayCommand SwitchToTrainingCommand { get; }
     public RelayCommand<string> SelectFormatCommand { get; }
     public RelayCommand<int> SelectStackDepthCommand { get; }
-    public RelayCommand ReloadAutoConfigCommand { get; }
     public RelayCommand SendActiveToPostflopCommand { get; }
 
-    public RelayCommand CalculateCommand { get; }
     public RelayCommand AddPlayerCommand { get; }
     public RelayCommand<PlayerSlotViewModel> RemovePlayerCommand { get; }
     public RelayCommand ClearBoardCommand { get; }
@@ -199,19 +201,50 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand<SavedRangeItemViewModel> DeleteSavedRangeCommand { get; }
     public RelayCommand QuickSaveActiveRangeCommand { get; }
 
-    public bool IsEquitEMode
+    public AppUserSettings CurrentSettings => _currentSettings;
+
+    public void ApplySettings(AppUserSettings settings)
     {
-        get => _isEquitEMode;
+        _currentSettings = settings;
+        AppSettingsService.Save(settings);
+        Postflop.ApplyUserSettings(settings);
+    }
+
+    public AppSection ActiveSection
+    {
+        get => _activeSection;
         set
         {
-            if (SetProperty(ref _isEquitEMode, value))
+            if (SetProperty(ref _activeSection, value))
             {
+                if (value is AppSection.FlopE or AppSection.EquitE)
+                {
+                    _lastAnalysisSection = value;
+                }
+
                 OnPropertyChanged(nameof(IsFlopEMode));
+                OnPropertyChanged(nameof(IsEquitEMode));
+                OnPropertyChanged(nameof(IsTrainingMode));
             }
         }
     }
 
-    public bool IsFlopEMode => !IsEquitEMode;
+    public bool IsFlopEMode => ActiveSection == AppSection.FlopE;
+    public bool IsEquitEMode => ActiveSection == AppSection.EquitE;
+    public bool IsTrainingMode => ActiveSection == AppSection.Training;
+
+    public void HandlePShortcut()
+    {
+        if (ActiveSection == AppSection.Training)
+        {
+            ActiveSection = _lastAnalysisSection;
+            return;
+        }
+
+        ActiveSection = ActiveSection == AppSection.FlopE
+            ? AppSection.EquitE
+            : AppSection.FlopE;
+    }
 
     public bool IsCompactLayout
     {
@@ -221,11 +254,13 @@ public sealed class MainViewModel : ObservableObject
             if (SetProperty(ref _isCompactLayout, value))
             {
                 OnPropertyChanged(nameof(IsWideLayout));
+                OnPropertyChanged(nameof(EquitPlayerColumns));
             }
         }
     }
 
     public bool IsWideLayout => !IsCompactLayout;
+    public int EquitPlayerColumns => IsCompactLayout ? 1 : 2;
 
     public GameFormat SelectedFormat
     {
@@ -252,7 +287,7 @@ public sealed class MainViewModel : ObservableObject
                 }
 
                 RefreshStackDepthOptions();
-                RefreshAllAutoPlayers();
+                RefreshAllLinkedPlayers();
             }
         }
     }
@@ -284,7 +319,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(FormatSummaryLabel));
                 RefreshStackDepthOptions();
-                RefreshAllAutoPlayers();
+                RefreshAllLinkedPlayers();
             }
         }
     }
@@ -302,6 +337,7 @@ public sealed class MainViewModel : ObservableObject
                 }
 
                 OnPropertyChanged(nameof(TargetPlayerHeader));
+                OnPropertyChanged(nameof(ActivePlayerMatrix));
                 UpdateActivePlayerPreview(resetHistory: true);
             }
         }
@@ -322,10 +358,7 @@ public sealed class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(FlopSlots));
                 OnPropertyChanged(nameof(TurnSlot));
                 OnPropertyChanged(nameof(RiverSlot));
-                if (AutoCalculate)
-                {
-                    _ = CalculateEquityAsync();
-                }
+                ScheduleEquityCalculation();
             }
         }
     }
@@ -348,10 +381,7 @@ public sealed class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(CanAddDeadCard));
                 OnPropertyChanged(nameof(DeadCardsSummaryText));
                 UpdateCardRemoval();
-                if (AutoCalculate)
-                {
-                    _ = CalculateEquityAsync();
-                }
+                ScheduleEquityCalculation();
             }
         }
     }
@@ -380,20 +410,7 @@ public sealed class MainViewModel : ObservableObject
             : $"Cartes mortes · {DeadCardsList.Count} : {string.Join(" ", DeadCardsList)}";
 
     public string BoardError { get => _boardError; private set => SetProperty(ref _boardError, value); }
-    public bool AutoCalculate { get => _autoCalculate; set => SetProperty(ref _autoCalculate, value); }
     public bool IsCalculating { get => _isCalculating; private set => SetProperty(ref _isCalculating, value); }
-
-    public int SelectedSampleCount
-    {
-        get => _selectedSampleCount;
-        set
-        {
-            if (SetProperty(ref _selectedSampleCount, value) && AutoCalculate)
-            {
-                _ = CalculateEquityAsync();
-            }
-        }
-    }
 
     public string SelectedPresetCategory
     {
@@ -493,6 +510,14 @@ public sealed class MainViewModel : ObservableObject
         else ActivePlayerMatrix.Redo();
     }
 
+    private void ScheduleEquityCalculation()
+    {
+        if (!_suppressAutoRecalc)
+        {
+            _ = CalculateEquityAsync();
+        }
+    }
+
     public async Task CalculateEquityAsync()
     {
         _calcCts?.Cancel();
@@ -509,10 +534,12 @@ public sealed class MainViewModel : ObservableObject
 
         IsCalculating = true;
         var sw = Stopwatch.StartNew();
-        int samples = SelectedSampleCount;
 
         try
         {
+            // Short coalesce window keeps rapid red/blue dual-slider drags completely fluid
+            await Task.Delay(20, token);
+
             var result = await Task.Run(() =>
             {
                 token.ThrowIfCancellationRequested();
@@ -522,10 +549,11 @@ public sealed class MainViewModel : ObservableObject
                     deadCards,
                     new EquityOptions
                     {
-                        MonteCarloSamples = samples,
-                        ExactRunoutThreshold = EquityOptions.DefaultExactRunoutThreshold,
+                        MonteCarloSamples = EquitEMonteCarloSamples,
+                        ExactRunoutThreshold = EquitEExactRunoutThreshold,
                         UseParallel = true
-                    });
+                    },
+                    token);
             }, token);
 
             if (token.IsCancellationRequested) return;
@@ -537,8 +565,8 @@ public sealed class MainViewModel : ObservableObject
             }
 
             string modeLabel = result.Mode == CalculationMode.Exact
-                ? "Énumération exacte · moins de 50 000 runouts"
-                : "Simulation Monte Carlo";
+                ? "Énumération exacte · moins de 1 000 000 runouts"
+                : "Monte Carlo · 1 000 000 itérations";
 
             StatusText = $"{FormatSummaryLabel} · {modeLabel} · {result.RunoutsEvaluated:N0} runouts · {sw.ElapsedMilliseconds} ms";
         }
@@ -552,55 +580,61 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
-            IsCalculating = false;
+            if (!token.IsCancellationRequested)
+            {
+                IsCalculating = false;
+            }
         }
-    }
-
-    private void OnActivePlayerMatrixEdited(string newRangeText)
-    {
-        if (SelectedPlayer is null) return;
-
-        _suppressActiveMatrixSync = true;
-        SelectedPlayer.ApplyManualRangeEdit(newRangeText);
-        _suppressActiveMatrixSync = false;
-
-        // Refresh title badge ("CO Open (Personnalisé)") without resetting undo stack
-        ActivePlayerMatrix.DisplayEditableRange(
-            SelectedPlayer.ParsedRange,
-            newRangeText,
-            $"Aperçu — {SelectedPlayer.DisplayName} · {SelectedPlayer.ModeBadgeText}",
-            recordHistory: false);
     }
 
     private void OnPlayerRangeChanged(PlayerSlotViewModel player)
     {
         UpdateCardRemoval();
-        if (ReferenceEquals(player, SelectedPlayer) && !_suppressActiveMatrixSync)
+        if (!Players.Any(p => p.Matrix.IsDragPainting))
         {
-            UpdateActivePlayerPreview(resetHistory: false);
-        }
-
-        if (AutoCalculate && !ActivePlayerMatrix.IsDragPainting)
-        {
-            _ = CalculateEquityAsync();
+            ScheduleEquityCalculation();
         }
     }
 
-    private void OnPlayerAutoSelectionChanged(PlayerSlotViewModel player)
+    private void OnPlayerPositionSelected(PlayerSlotViewModel player, string position)
     {
-        player.ApplyAutoRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
-    }
-
-    private void RefreshAllAutoPlayers()
-    {
-        foreach (var player in Players)
+        if (player.IsExactHandMode)
         {
-            player.ConfigureAutoOptions(SelectedFormat);
-            if (player.IsAutoMode)
+            // Keep exact 2 cards intact and only update contextual position backup range
+            string backup = _autoLibrary.ResolveStandardPositionRangeText(SelectedFormat, SelectedStackDepth, position);
+            player.UpdateSavedPositionRangeBackup(backup);
+            if (ReferenceEquals(player, SelectedPlayer))
             {
-                player.ApplyAutoRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+                ActivePlayerMatrix.UpdateTitleOnly($"Matrice — {player.DisplayName} · {player.ModeBadgeText}");
+            }
+            return;
+        }
+
+        player.LoadStandardPositionRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+    }
+
+    private void RefreshAllLinkedPlayers()
+    {
+        _suppressAutoRecalc = true;
+        try
+        {
+            foreach (var player in Players)
+            {
+                player.ConfigurePositions(SelectedFormat);
+                if (!player.IsExactHandMode && !player.IsPositionCustomized)
+                {
+                    player.LoadStandardPositionRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+                }
             }
         }
+        finally
+        {
+            _suppressAutoRecalc = false;
+        }
+
+        UpdateCardRemoval();
+        UpdateActivePlayerPreview(resetHistory: false);
+        ScheduleEquityCalculation();
     }
 
     private void RefreshStackDepthOptions()
@@ -609,20 +643,6 @@ public sealed class MainViewModel : ObservableObject
         foreach (int bb in AvailableStackDepths)
         {
             StackDepthOptions.Add(new StackDepthItemViewModel(bb, bb == SelectedStackDepth));
-        }
-    }
-
-    private void ReloadAutoConfig()
-    {
-        try
-        {
-            _autoLibrary = AutoRangeLibrary.LoadOrCreateDefault(_autoConfigPath);
-            RefreshAllAutoPlayers();
-            StatusText = $"Configuration rechargée depuis {_autoConfigPath}.";
-        }
-        catch (Exception ex)
-        {
-            StatusText = $"Erreur chargement JSON : {ex.Message}";
         }
     }
 
@@ -699,7 +719,7 @@ public sealed class MainViewModel : ObservableObject
         return [.. list];
     }
 
-    private CardMask GetBlockedCardMaskForActivePlayer()
+    private CardMask GetBlockedCardMaskForPlayer(PlayerSlotViewModel targetPlayer)
     {
         ulong mask = 0;
         try { foreach (var c in Card.ParseCards(BoardText)) mask |= c.Mask; } catch { }
@@ -707,7 +727,7 @@ public sealed class MainViewModel : ObservableObject
 
         foreach (var p in Players)
         {
-            if (p.IsExactHandMode && !ReferenceEquals(p, SelectedPlayer))
+            if (p.IsExactHandMode && !ReferenceEquals(p, targetPlayer))
             {
                 foreach (var c in p.ExactCards) mask |= c.Mask;
             }
@@ -715,6 +735,9 @@ public sealed class MainViewModel : ObservableObject
 
         return new CardMask(mask);
     }
+
+    private CardMask GetBlockedCardMaskForActivePlayer() =>
+        SelectedPlayer is not null ? GetBlockedCardMaskForPlayer(SelectedPlayer) : CardMask.Empty;
 
     private void SendActivePlayerToPostflop()
     {
@@ -736,89 +759,93 @@ public sealed class MainViewModel : ObservableObject
             Postflop.BoardText = BoardText;
         }
 
-        IsEquitEMode = false;
+        ActiveSection = AppSection.FlopE;
     }
 
     private void UpdateActivePlayerPreview(bool resetHistory)
     {
-        if (SelectedPlayer is null)
-        {
-            ActivePlayerMatrix.DisplayEditableRange(HandRange.Empty, string.Empty, "Matrice 13×13");
-            return;
-        }
-
-        if (resetHistory)
-        {
-            ActivePlayerMatrix.ResetHistory(SelectedPlayer.RangeText);
-        }
-
-        ActivePlayerMatrix.DisplayEditableRange(
-            SelectedPlayer.ParsedRange,
-            SelectedPlayer.RangeText,
-            $"Matrice — {SelectedPlayer.DisplayName} · {SelectedPlayer.ModeBadgeText}",
-            recordHistory: false);
-
-        if (ActivePlayerMatrix.IsComboPopoverOpen)
-        {
-            ActivePlayerMatrix.RefreshComboPopoverStates();
-        }
+        SelectedPlayer?.SyncMatrix(resetHistory);
     }
 
     private void AddPlayer()
     {
-        if (Players.Count >= 6) return;
+        if (Players.Count >= 4) return;
 
-        var slot = AddPlayerInternal("random", isAutoMode: false);
-        slot.ConfigureAutoOptions(SelectedFormat);
+        var available = AutoRangeLibrary.GetStandardPositions(SelectedFormat);
+        var used = Players.Select(p => p.SelectedPosition).ToHashSet(StringComparer.Ordinal);
+        string[] order = ["CO", "HJ", "UTG", "SB", "BTN", "BB"];
+        string nextPos = order.FirstOrDefault(p => available.Contains(p) && !used.Contains(p)) ?? available[0];
+
+        _suppressAutoRecalc = true;
+        var slot = AddPlayerInternal("TT+, AJs+, KQo");
+        slot.ConfigurePositions(SelectedFormat, nextPos);
+        slot.LoadStandardPositionRange(SelectedFormat, SelectedStackDepth, _autoLibrary);
+        _suppressAutoRecalc = false;
+
+        RefreshPlayerRemoveFlags();
         AddPlayerCommand.RaiseCanExecuteChanged();
-        if (AutoCalculate) _ = CalculateEquityAsync();
-    }
-
-    private PlayerSlotViewModel AddPlayerInternal(string initialRange, bool isAutoMode)
-    {
-        var slot = new PlayerSlotViewModel(
-            Players.Count,
-            initialRange,
-            OnPlayerRangeChanged,
-            OnPlayerAutoSelectionChanged,
-            isAutoMode);
-        Players.Add(slot);
-        return slot;
+        UpdateCardRemoval();
+        ScheduleEquityCalculation();
     }
 
     private void RemovePlayer(PlayerSlotViewModel? player)
     {
         if (player is null || Players.Count <= 2) return;
+        int idx = Players.IndexOf(player);
+        if (idx < 0) return;
 
-        bool wasSelected = ReferenceEquals(SelectedPlayer, player);
-        Players.Remove(player);
+        Players.RemoveAt(idx);
         for (int i = 0; i < Players.Count; i++)
         {
             Players[i].Index = i;
-            Players[i].ConfigureAutoOptions(SelectedFormat);
         }
 
-        if (wasSelected) SelectedPlayer = Players[0];
+        if (ReferenceEquals(SelectedPlayer, player))
+        {
+            SelectedPlayer = Players[Math.Clamp(idx - 1, 0, Players.Count - 1)];
+        }
 
+        RefreshPlayerRemoveFlags();
         AddPlayerCommand.RaiseCanExecuteChanged();
-        if (AutoCalculate) _ = CalculateEquityAsync();
+        UpdateCardRemoval();
+        ScheduleEquityCalculation();
+    }
+
+    private void RefreshPlayerRemoveFlags()
+    {
+        bool canRemove = Players.Count > 2;
+        foreach (var p in Players)
+        {
+            p.CanRemove = canRemove;
+        }
+    }
+
+    private PlayerSlotViewModel AddPlayerInternal(string initialRange)
+    {
+        var slot = new PlayerSlotViewModel(
+            Players.Count,
+            initialRange,
+            OnPlayerRangeChanged,
+            OnPlayerPositionSelected,
+            GetBlockedCardMaskForPlayer,
+            ScheduleEquityCalculation);
+        slot.Matrix.OpenLibraryRequested += _ => PlayerLibraryRequested?.Invoke(slot);
+        Players.Add(slot);
+        RefreshPlayerRemoveFlags();
+        return slot;
     }
 
     private void ApplyPreset(PresetItemViewModel? preset)
     {
         if (preset is null || SelectedPlayer is null) return;
-        SelectedPlayer.IsExactHandMode = false;
-        SelectedPlayer.IsAutoMode = false;
-        SelectedPlayer.RangeText = preset.RangeText;
+        SelectedPlayer.ApplyManualRangeEdit(preset.RangeText);
         StatusText = $"Range prédéfinie « {preset.Name} » appliquée à {SelectedPlayer.DisplayName}.";
     }
 
     private void ApplySavedRange(SavedRangeItemViewModel? item)
     {
         if (item is null || SelectedPlayer is null) return;
-        SelectedPlayer.IsExactHandMode = false;
-        SelectedPlayer.IsAutoMode = false;
-        SelectedPlayer.RangeText = item.RangeText;
+        SelectedPlayer.ApplyManualRangeEdit(item.RangeText);
         StatusText = $"Range « {item.Name} » appliquée à {SelectedPlayer.DisplayName}.";
     }
 

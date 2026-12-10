@@ -1,0 +1,17 @@
+<UserControl x:Class="PokEV.Desktop.Controls.PerformanceChartControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Canvas x:Name="ChartCanvas"
+                ClipToBounds="True"
+                SizeChanged="ChartCanvas_SizeChanged"
+                Background="Transparent" />
+        <TextBlock x:Name="EmptyStateText"
+                   Text="Terminez une session de 10 questions pour afficher l'évolution des scores."
+                   FontSize="12"
+                   Foreground="#64748B"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Visibility="Collapsed" />
+    </Grid>
+</UserControl>

@@ -24,6 +24,9 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private Action<string>? _onRangeEdited;
     private Func<CardMask>? _getBlockedCards;
     private Func<Combo, bool>? _isComboInActiveFilter;
+    private Func<Combo, bool>? _isComboLockedByOtherFilter;
+    private Func<Combo, bool>? _isComboLockedBySelectedCategory;
+    private Func<Combo, (int FilterIndex, Color Color, string FilterName)?>? _getComboFilterOwner;
     private Action<IReadOnlyList<Combo>, bool>? _setCombosInActiveFilter;
     private Func<Color?>? _getActiveFilterColor;
     private HandRange _currentRange = HandRange.Empty;
@@ -43,9 +46,13 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     private MatrixCellViewModel? _shiftCopyAnchor;
     private double _shiftCopyWeight;
     private bool _suppressSliderCallback;
+    private bool _isApplyingSliderInterval;
     private bool _isReadOnlyOverlay;
     private bool _isFilterPaintMode;
     private bool _isDragPainting;
+    private bool _showSummaryBadge = true;
+    private bool _showHeaderTitle = true;
+    private Suit? _activeSuitBrush;
     private Action<MatrixCellViewModel, bool, bool>? _onFilterPaint;
     private MatrixCellViewModel? _activePopoverCell;
     private bool _isComboPopoverOpen;
@@ -83,12 +90,16 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         SelectAllPreciseCombosCommand = new RelayCommand(SelectAllPreciseCombos);
         ClearAllPreciseCombosCommand = new RelayCommand(ClearAllPreciseCombos);
         CloseComboPopoverCommand = new RelayCommand(() => IsComboPopoverOpen = false);
+        ClearSuitBrushCommand = new RelayCommand(() => ActiveSuitBrush = null);
+        OpenLibraryCommand = new RelayCommand(() => OpenLibraryRequested?.Invoke(this));
     }
 
     public event Action<MatrixCellViewModel?>? HoveredCellChanged;
     public event Action? PaintStrokeCompleted;
+    public event Action<InteractiveMatrixViewModel>? OpenLibraryRequested;
 
     public bool IsDragPainting => _isDragPainting;
+    public bool IsApplyingSliderInterval => _isApplyingSliderInterval;
 
     public ObservableCollection<MatrixCellViewModel> Cells { get; }
     public ObservableCollection<PreciseComboItemViewModel> PreciseCombos { get; }
@@ -135,6 +146,49 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     public RelayCommand SelectAllPreciseCombosCommand { get; }
     public RelayCommand ClearAllPreciseCombosCommand { get; }
     public RelayCommand CloseComboPopoverCommand { get; }
+    public RelayCommand ClearSuitBrushCommand { get; }
+    public RelayCommand OpenLibraryCommand { get; }
+
+    public bool ShowSummaryBadge
+    {
+        get => _showSummaryBadge;
+        set => SetProperty(ref _showSummaryBadge, value);
+    }
+
+    public bool ShowHeaderTitle
+    {
+        get => _showHeaderTitle;
+        set => SetProperty(ref _showHeaderTitle, value);
+    }
+
+    public Suit? ActiveSuitBrush
+    {
+        get => _activeSuitBrush;
+        set
+        {
+            if (SetProperty(ref _activeSuitBrush, value))
+            {
+                OnPropertyChanged(nameof(HasActiveSuitBrush));
+                OnPropertyChanged(nameof(ActiveSuitBrushLabel));
+            }
+        }
+    }
+
+    public bool HasActiveSuitBrush => _activeSuitBrush is not null;
+
+    public string ActiveSuitBrushLabel => _activeSuitBrush switch
+    {
+        Suit.Spades => "Pinceau ♠ ×",
+        Suit.Hearts => "Pinceau ♥ ×",
+        Suit.Diamonds => "Pinceau ♦ ×",
+        Suit.Clubs => "Pinceau ♣ ×",
+        _ => string.Empty
+    };
+
+    public void ToggleSuitBrush(Suit suit)
+    {
+        ActiveSuitBrush = _activeSuitBrush == suit ? null : suit;
+    }
 
     public bool CanUndo => !IsReadOnlyOverlay && _undoStack.Count > 0;
     public bool CanRedo => !IsReadOnlyOverlay && _redoStack.Count > 0;
@@ -262,11 +316,17 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     public void AttachFilterComboProvider(
         Func<Combo, bool>? isComboInActiveFilter,
         Action<IReadOnlyList<Combo>, bool>? setCombosInActiveFilter,
-        Func<Color?>? getActiveFilterColor)
+        Func<Color?>? getActiveFilterColor,
+        Func<Combo, bool>? isComboLockedByOtherFilter = null,
+        Func<Combo, bool>? isComboLockedBySelectedCategory = null,
+        Func<Combo, (int FilterIndex, Color Color, string FilterName)?>? getComboFilterOwner = null)
     {
         _isComboInActiveFilter = isComboInActiveFilter;
         _setCombosInActiveFilter = setCombosInActiveFilter;
         _getActiveFilterColor = getActiveFilterColor;
+        _isComboLockedByOtherFilter = isComboLockedByOtherFilter;
+        _isComboLockedBySelectedCategory = isComboLockedBySelectedCategory;
+        _getComboFilterOwner = getComboFilterOwner;
     }
 
     public void SetInitialStrengthInterval(double minPercent, double maxPercent)
@@ -288,6 +348,11 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         _lastWheelUndoCell = null;
         _currentRangeText = initialRangeText;
         NotifyHistoryChanged();
+    }
+
+    public void UpdateTitleOnly(string title)
+    {
+        Title = title;
     }
 
     public void DisplayEditableRange(HandRange range, string rangeText, string title, bool recordHistory = false, bool syncSlider = true)
@@ -317,7 +382,8 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         IReadOnlyDictionary<short, int> comboToFilterIndex,
         IReadOnlyList<Color> filterColors,
         string title,
-        bool allowFilterPainting = true)
+        bool allowFilterPainting = true,
+        Color? isolatedBaseColor = null)
     {
         IsReadOnlyOverlay = !allowFilterPainting;
         _currentRange = inputRange;
@@ -368,6 +434,8 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             {
                 var cell = matrix[r, c];
                 Color? overrideColor = null;
+                Color? underlineColor = null;
+                Color? cellIsoColor = null;
                 bool isDimmedGray = false;
 
                 if (cell.IsSelected && cellComboCounts.TryGetValue((r, c), out var counts))
@@ -383,7 +451,15 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
                         }
                     }
 
-                    if (bestIdx >= 0)
+                    if (isolatedBaseColor is Color iso)
+                    {
+                        cellIsoColor = iso;
+                        if (bestIdx >= 0)
+                        {
+                            underlineColor = filterColors[bestIdx];
+                        }
+                    }
+                    else if (bestIdx >= 0)
                     {
                         overrideColor = filterColors[bestIdx];
                         double wSum = cellComboWeights[(r, c)][bestIdx];
@@ -401,7 +477,13 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
                     }
                 }
 
-                Cells[r * HandMatrix.Size + c].UpdateFromCell(cell, overrideColor, isDimmedGray, isFilterMode: true);
+                Cells[r * HandMatrix.Size + c].UpdateFromCell(
+                    cell,
+                    overrideColor,
+                    isDimmedGray,
+                    isFilterMode: true,
+                    isolatedBaseColor: cellIsoColor,
+                    filterUnderlineColor: underlineColor);
             }
         }
 
@@ -450,8 +532,17 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         else
         {
             double brush = BrushWeightPercent / 100.0;
-            bool sameWeightSelected = cell.IsSelected && Math.Abs(cell.AverageWeight - brush) < 0.01;
-            _dragPaintWeight = sameWeightSelected ? 0.0 : brush;
+            if (ActiveSuitBrush is Suit targetSuit)
+            {
+                var suitCombos = GetCellSuitCombos(cell.Row, cell.Col, targetSuit);
+                bool allSuitSelected = suitCombos.Count > 0 && suitCombos.All(c => Math.Abs(_editableBaseRange.GetWeight(c) - brush) < 0.01);
+                _dragPaintWeight = allSuitSelected ? 0.0 : brush;
+            }
+            else
+            {
+                bool sameWeightSelected = cell.IsSelected && Math.Abs(cell.HandFrequency - brush) < 0.01;
+                _dragPaintWeight = sameWeightSelected ? 0.0 : brush;
+            }
         }
 
         ApplyPaintToCell(cell);
@@ -580,7 +671,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             _lastWheelUndoCell = cell;
         }
 
-        double current = cell.IsSelected ? cell.AverageWeight : 0.0;
+        double current = cell.IsSelected ? cell.HandFrequency : 0.0;
         int nextStep = stepDelta > 0
             ? (int)Math.Floor(current * 10.0 + 1e-6) + stepDelta
             : (int)Math.Ceiling(current * 10.0 - 1e-6) + stepDelta;
@@ -701,27 +792,49 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             PushUndo(_currentRangeText);
         }
 
-        var updated = PreflopHandRanking.GetPercentageIntervalRange(minPercent, maxPercent);
-        _editableBaseRange = updated;
-        _currentRange = updated;
-        string formatted = HandMatrix.FormatCompact(updated);
-        _currentRangeText = formatted;
-        UpdateVisualCells(updated, Title, syncSlider: false);
-        _onRangeEdited?.Invoke(formatted);
+        _isApplyingSliderInterval = true;
+        try
+        {
+            var updated = PreflopHandRanking.GetPercentageIntervalRange(minPercent, maxPercent);
+            _editableBaseRange = updated;
+            string formatted = HandMatrix.FormatCompact(updated);
+            _currentRangeText = formatted;
+            UpdateVisualCells(updated, Title, syncSlider: false);
+            _onRangeEdited?.Invoke(formatted);
+        }
+        finally
+        {
+            _isApplyingSliderInterval = false;
+        }
     }
 
     private void ApplyPaintToCell(MatrixCellViewModel cell)
     {
-        var updated = HandMatrix.SetCellWeight(_editableBaseRange, cell.Row, cell.Col, _dragPaintWeight);
+        HandRange updated;
+        if (ActiveSuitBrush is Suit targetSuit)
+        {
+            var suitCombos = GetCellSuitCombos(cell.Row, cell.Col, targetSuit);
+            updated = HandMatrix.SetCombosWeight(_editableBaseRange, suitCombos, _dragPaintWeight);
+        }
+        else
+        {
+            updated = HandMatrix.SetCellWeight(_editableBaseRange, cell.Row, cell.Col, _dragPaintWeight);
+        }
+
         CommitUpdatedRange(updated);
     }
+
+    private static IReadOnlyList<Combo> GetCellSuitCombos(int row, int col, Suit suit) =>
+        HandMatrix.GetCellCombos(row, col)
+            .Where(c => c.Card1.Suit == suit || c.Card2.Suit == suit)
+            .ToArray();
 
     private void CommitUpdatedRange(HandRange updated)
     {
         _editableBaseRange = updated;
         string formatted = HandMatrix.FormatCompact(updated);
         _currentRangeText = formatted;
-        UpdateVisualCells(updated, Title, syncSlider: true);
+        UpdateVisualCells(updated, Title, syncSlider: !_isApplyingSliderInterval);
         _onRangeEdited?.Invoke(formatted);
     }
 
@@ -729,21 +842,26 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     {
         _currentRangeText = text;
         var parsed = RangeParser.TryParse(text, out var range) && range is not null ? range : HandRange.Empty;
+        _editableBaseRange = parsed;
         UpdateVisualCells(parsed, Title, syncSlider: true);
         _onRangeEdited?.Invoke(text);
     }
 
     private void UpdateVisualCells(HandRange range, string title, bool syncSlider)
     {
-        _currentRange = range;
+        CardMask blockedMask = _getBlockedCards?.Invoke() ?? CardMask.Empty;
+        HandRange visualRange = blockedMask.IsEmpty ? range : range.ApplyCardRemoval(blockedMask);
+
+        _currentRange = visualRange;
         Title = title;
 
-        double pct = PercentageFormatter.ClampPercent(range.TotalWeight / Combo.TotalCombos * 100.0);
-        SummaryText = $"{range.Count:N0} combos · {PercentageFormatter.Format(pct)}";
+        double basePct = PercentageFormatter.ClampPercent((_editableBaseRange.IsEmpty ? visualRange.TotalWeight : _editableBaseRange.TotalWeight) / Combo.TotalCombos * 100.0);
+        double pct = PercentageFormatter.ClampPercent(visualRange.TotalWeight / Combo.TotalCombos * 100.0);
+        SummaryText = $"{visualRange.Count:N0} combos · {PercentageFormatter.Format(pct)}";
 
         int pCount = 0, sCount = 0, oCount = 0;
         double pW = 0, sW = 0, oW = 0;
-        foreach (var wc in range.CombosSpan)
+        foreach (var wc in visualRange.CombosSpan)
         {
             if (wc.Combo.IsPair) { pCount++; pW += wc.Weight; }
             else if (wc.Combo.IsSuited) { sCount++; sW += wc.Weight; }
@@ -754,7 +872,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         SuitedStat = $"{sCount} · {PercentageFormatter.Format(sW / Combo.TotalCombos * 100.0)}";
         OffsuitStat = $"{oCount} · {PercentageFormatter.Format(oW / Combo.TotalCombos * 100.0)}";
 
-        var matrix = HandMatrix.FromRange(range);
+        var matrix = HandMatrix.FromRange(visualRange);
         for (int r = 0; r < HandMatrix.Size; r++)
         {
             for (int c = 0; c < HandMatrix.Size; c++)
@@ -763,11 +881,11 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             }
         }
 
-        if (syncSlider)
+        if (syncSlider && !_isApplyingSliderInterval)
         {
             _suppressSliderCallback = true;
             _strengthMinPercent = 0.0;
-            _strengthMaxPercent = Math.Round(pct, 1);
+            _strengthMaxPercent = Math.Round(basePct, 1);
             OnPropertyChanged(nameof(StrengthMinPercent));
             OnPropertyChanged(nameof(StrengthMaxPercent));
             _suppressSliderCallback = false;
@@ -823,30 +941,53 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
 
         int selectedCount = 0;
         int availableCount = 0;
+        int blockedCount = 0;
         foreach (var item in PreciseCombos)
         {
             bool blockedByCards = item.Combo.Overlaps(blockedMask);
             bool inInputRange = !filterMode || _currentRange.Contains(item.Combo);
             bool blocked = blockedByCards || !inInputRange;
 
+            var owner = !blocked ? _getComboFilterOwner?.Invoke(item.Combo) : null;
+            bool lockedByOtherFilter = !blocked && filterMode && (_isComboLockedByOtherFilter?.Invoke(item.Combo) ?? false);
+            bool lockedByCategory = !blocked && filterMode && !lockedByOtherFilter && (_isComboLockedBySelectedCategory?.Invoke(item.Combo) ?? false);
+
             bool selected = !blocked && (filterMode
-                ? _isComboInActiveFilter!(item.Combo)
+                ? (_isComboInActiveFilter!(item.Combo) || lockedByCategory)
                 : _editableBaseRange.GetWeight(item.Combo) > 0.0);
 
-            if (!blocked) availableCount++;
-            if (selected) selectedCount++;
+            if (blocked)
+            {
+                blockedCount++;
+            }
+            else if (!lockedByOtherFilter)
+            {
+                availableCount++;
+                if (selected) selectedCount++;
+            }
 
-            item.UpdateState(selected, blocked, accentColor);
+            Color? displayFilterColor = filterMode
+                ? (lockedByOtherFilter && owner is not null ? owner.Value.Color : (selected ? accentColor : null))
+                : owner?.Color;
+
+            item.UpdateState(
+                isSelected: selected,
+                isBlocked: blocked,
+                activeFilterColor: displayFilterColor,
+                isCategoryLocked: lockedByCategory,
+                isOtherFilterLocked: lockedByOtherFilter,
+                filterOwnerLabel: owner?.FilterName,
+                useFullFilterColorFill: filterMode);
         }
 
         string modeText = filterMode ? "Filtre actif" : "Range principale";
         ComboPopoverTitle = $"{_activePopoverCell.Label} · Combos précis";
-        ComboPopoverSubtitle = $"{modeText} · {selectedCount}/{availableCount} sélectionnés · {PreciseCombos.Count - availableCount} bloqués";
+        ComboPopoverSubtitle = $"{modeText} · {selectedCount}/{availableCount} sélectionnés · {blockedCount} bloqués";
     }
 
     private void TogglePreciseCombo(PreciseComboItemViewModel? item)
     {
-        if (item is null || item.IsBlocked || IsReadOnlyOverlay || _activePopoverCell is null)
+        if (item is null || item.IsBlocked || item.IsCategoryLocked || item.IsOtherFilterLocked || IsReadOnlyOverlay || _activePopoverCell is null)
         {
             return;
         }
@@ -874,7 +1015,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             return;
         }
 
-        var available = PreciseCombos.Where(c => !c.IsBlocked).Select(c => c.Combo).ToList();
+        var available = PreciseCombos.Where(c => !c.IsBlocked && !c.IsCategoryLocked && !c.IsOtherFilterLocked).Select(c => c.Combo).ToList();
         if (available.Count == 0)
         {
             return;
@@ -901,7 +1042,7 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
             return;
         }
 
-        var available = PreciseCombos.Where(c => !c.IsBlocked).Select(c => c.Combo).ToList();
+        var available = PreciseCombos.Where(c => !c.IsBlocked && !c.IsCategoryLocked && !c.IsOtherFilterLocked).Select(c => c.Combo).ToList();
         if (IsFilterPaintMode && _setCombosInActiveFilter is not null)
         {
             if (available.Count > 0)
@@ -948,6 +1089,10 @@ public sealed class PreciseComboItemViewModel : ObservableObject
 
     private bool _isSelected;
     private bool _isBlocked;
+    private bool _isCategoryLocked;
+    private bool _isOtherFilterLocked;
+    private string _filterOwnerLabel = string.Empty;
+    private Brush _filterOwnerBrush = BlockedDotBrush;
     private Brush _backgroundBrush = SelectableBg;
     private Brush _borderBrush = SelectableBorder;
     private Thickness _borderThickness = new(1);
@@ -994,10 +1139,61 @@ public sealed class PreciseComboItemViewModel : ObservableObject
         }
     }
 
-    public bool IsAvailable => !IsBlocked;
-    public double TileOpacity => IsBlocked ? 0.38 : 1.0;
-    public Cursor TileCursor => IsBlocked ? Cursors.Arrow : Cursors.Hand;
-    public Visibility IndicatorVisibility => IsSelected && !IsBlocked ? Visibility.Visible : Visibility.Collapsed;
+    public bool IsCategoryLocked
+    {
+        get => _isCategoryLocked;
+        private set
+        {
+            if (SetProperty(ref _isCategoryLocked, value))
+            {
+                OnPropertyChanged(nameof(IsAvailable));
+                OnPropertyChanged(nameof(TileOpacity));
+                OnPropertyChanged(nameof(TileCursor));
+                OnPropertyChanged(nameof(TooltipText));
+            }
+        }
+    }
+
+    public bool IsOtherFilterLocked
+    {
+        get => _isOtherFilterLocked;
+        private set
+        {
+            if (SetProperty(ref _isOtherFilterLocked, value))
+            {
+                OnPropertyChanged(nameof(IsAvailable));
+                OnPropertyChanged(nameof(TileOpacity));
+                OnPropertyChanged(nameof(TileCursor));
+                OnPropertyChanged(nameof(TooltipText));
+            }
+        }
+    }
+
+    public string FilterOwnerLabel
+    {
+        get => _filterOwnerLabel;
+        private set
+        {
+            if (SetProperty(ref _filterOwnerLabel, value))
+            {
+                OnPropertyChanged(nameof(HasFilterOwnerBadge));
+                OnPropertyChanged(nameof(TooltipText));
+            }
+        }
+    }
+
+    public bool HasFilterOwnerBadge => !string.IsNullOrEmpty(_filterOwnerLabel) && !IsBlocked;
+
+    public Brush FilterOwnerBrush
+    {
+        get => _filterOwnerBrush;
+        private set => SetProperty(ref _filterOwnerBrush, value);
+    }
+
+    public bool IsAvailable => !IsBlocked && !IsCategoryLocked && !IsOtherFilterLocked;
+    public double TileOpacity => IsBlocked ? 0.35 : (IsCategoryLocked ? 0.90 : 1.0);
+    public Cursor TileCursor => IsBlocked || IsCategoryLocked || IsOtherFilterLocked ? Cursors.Arrow : Cursors.Hand;
+    public Visibility IndicatorVisibility => (IsSelected || IsOtherFilterLocked) && !IsBlocked ? Visibility.Visible : Visibility.Collapsed;
 
     public Brush BackgroundBrush
     {
@@ -1025,14 +1221,39 @@ public sealed class PreciseComboItemViewModel : ObservableObject
 
     public string TooltipText => IsBlocked
         ? $"{Combo} · Impossible ou bloqué par board, main ou carte morte"
-        : (IsSelected
-            ? $"{Combo} · Sélectionné · cliquer pour retirer"
-            : $"{Combo} · Disponible · cliquer pour sélectionner");
+        : (IsOtherFilterLocked
+            ? $"{Combo} · Filtre « {FilterOwnerLabel} » · verrouillé par priorité"
+            : (IsCategoryLocked
+                ? $"{Combo} · Inclus via une catégorie entière · désélectionner la catégorie pour modifier"
+                : (!string.IsNullOrEmpty(FilterOwnerLabel)
+                    ? $"{Combo} · Filtre « {FilterOwnerLabel} » · cliquer pour modifier"
+                    : (IsSelected
+                        ? $"{Combo} · Sélectionné · cliquer pour retirer"
+                        : $"{Combo} · Disponible · cliquer pour sélectionner"))));
 
-    public void UpdateState(bool isSelected, bool isBlocked, Color? activeFilterColor)
+    public void UpdateState(
+        bool isSelected,
+        bool isBlocked,
+        Color? activeFilterColor,
+        bool isCategoryLocked = false,
+        bool isOtherFilterLocked = false,
+        string? filterOwnerLabel = null,
+        bool useFullFilterColorFill = true)
     {
         IsBlocked = isBlocked;
+        IsOtherFilterLocked = isOtherFilterLocked && !isBlocked;
+        IsCategoryLocked = isCategoryLocked && !isBlocked && !IsOtherFilterLocked;
         IsSelected = isSelected && !isBlocked;
+        FilterOwnerLabel = !isBlocked ? (filterOwnerLabel ?? string.Empty) : string.Empty;
+
+        if (activeFilterColor is Color fcBadge)
+        {
+            FilterOwnerBrush = CreateBrush(fcBadge.R, fcBadge.G, fcBadge.B);
+        }
+        else
+        {
+            FilterOwnerBrush = BlockedDotBrush;
+        }
 
         if (isBlocked)
         {
@@ -1041,15 +1262,36 @@ public sealed class PreciseComboItemViewModel : ObservableObject
             BorderThickness = new Thickness(1);
             IndicatorBrush = BlockedDotBrush;
         }
+        else if (IsOtherFilterLocked && activeFilterColor is Color oc)
+        {
+            byte r = (byte)(0xFF + (oc.R - 0xFF) * 0.20);
+            byte g = (byte)(0xFF + (oc.G - 0xFF) * 0.20);
+            byte b = (byte)(0xFF + (oc.B - 0xFF) * 0.20);
+            BackgroundBrush = CreateBrush(r, g, b);
+            var stroke = CreateBrush(oc.R, oc.G, oc.B);
+            BorderBrush = stroke;
+            IndicatorBrush = stroke;
+            BorderThickness = new Thickness(1.8);
+        }
         else if (IsSelected)
         {
-            if (activeFilterColor is Color fc)
+            if (useFullFilterColorFill && activeFilterColor is Color fc)
             {
-                byte r = (byte)(0xFF + (fc.R - 0xFF) * 0.18);
-                byte g = (byte)(0xFF + (fc.G - 0xFF) * 0.18);
-                byte b = (byte)(0xFF + (fc.B - 0xFF) * 0.18);
+                byte r = (byte)(0xFF + (fc.R - 0xFF) * 0.20);
+                byte g = (byte)(0xFF + (fc.G - 0xFF) * 0.20);
+                byte b = (byte)(0xFF + (fc.B - 0xFF) * 0.20);
                 BackgroundBrush = CreateBrush(r, g, b);
                 var stroke = CreateBrush(fc.R, fc.G, fc.B);
+                BorderBrush = stroke;
+                IndicatorBrush = stroke;
+            }
+            else if (!useFullFilterColorFill && activeFilterColor is Color fcOutline)
+            {
+                byte r = (byte)(0xFF + (fcOutline.R - 0xFF) * 0.14);
+                byte g = (byte)(0xFF + (fcOutline.G - 0xFF) * 0.14);
+                byte b = (byte)(0xFF + (fcOutline.B - 0xFF) * 0.14);
+                BackgroundBrush = CreateBrush(r, g, b);
+                var stroke = CreateBrush(fcOutline.R, fcOutline.G, fcOutline.B);
                 BorderBrush = stroke;
                 IndicatorBrush = stroke;
             }
@@ -1061,6 +1303,16 @@ public sealed class PreciseComboItemViewModel : ObservableObject
             }
 
             BorderThickness = new Thickness(1.8);
+        }
+        else if (!useFullFilterColorFill && activeFilterColor is Color unassignedRangeFilterCol)
+        {
+            byte r = (byte)(0xFF + (unassignedRangeFilterCol.R - 0xFF) * 0.12);
+            byte g = (byte)(0xFF + (unassignedRangeFilterCol.G - 0xFF) * 0.12);
+            byte b = (byte)(0xFF + (unassignedRangeFilterCol.B - 0xFF) * 0.12);
+            BackgroundBrush = CreateBrush(r, g, b);
+            BorderBrush = CreateBrush(unassignedRangeFilterCol.R, unassignedRangeFilterCol.G, unassignedRangeFilterCol.B);
+            BorderThickness = new Thickness(1.4);
+            IndicatorBrush = BorderBrush;
         }
         else
         {

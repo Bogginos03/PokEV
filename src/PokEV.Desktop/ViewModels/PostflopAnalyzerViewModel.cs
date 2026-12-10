@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using PokEV.Desktop.Controls;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Cards;
 using PokEV.Engine.Combos;
+using PokEV.Engine.Equity;
 using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
@@ -36,12 +38,23 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
     private string _name;
     private bool _isActive;
     private bool _isReversed;
+    private bool _isEnabled = true;
+    private double _weightPercent = 100.0;
+    private string _weightPercentText = "100";
     private double _percentage;
     private int _comboCount;
     private double _weightedCombos;
     private bool _hasSelections;
+    private bool _isUserCustomName;
+    private bool _suppressAutoName;
+    private bool _suppressSlotCallback;
 
-    public ColorFilterSlotViewModel(int index, string defaultName, Color color, Action onNameChanged)
+    public ColorFilterSlotViewModel(
+        int index,
+        string defaultName,
+        Color color,
+        Action onNameChanged,
+        Action<int, bool, double>? onFilterConfigChanged = null)
     {
         Index = index;
         _name = defaultName;
@@ -57,15 +70,87 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
         SoftBackgroundBrush = tint;
 
         _onNameChanged = onNameChanged;
+        _onFilterConfigChanged = onFilterConfigChanged;
+        ToggleEnabledCommand = new RelayCommand(() => IsEnabled = !IsEnabled);
     }
 
     private readonly Action _onNameChanged;
+    private readonly Action<int, bool, double>? _onFilterConfigChanged;
 
     public int Index { get; }
     public Color Color { get; }
     public SolidColorBrush Brush { get; }
     public SolidColorBrush SoftBackgroundBrush { get; }
     public string ShortcutLabel { get; }
+    public RelayCommand ToggleEnabledCommand { get; }
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (SetProperty(ref _isEnabled, value))
+            {
+                OnPropertyChanged(nameof(RowOpacity));
+                OnPropertyChanged(nameof(StatusBadgeText));
+                if (!_suppressSlotCallback)
+                {
+                    _onFilterConfigChanged?.Invoke(Index, _isEnabled, _weightPercent);
+                }
+            }
+        }
+    }
+
+    public double RowOpacity => 1.0;
+    public string StatusBadgeText => !_isEnabled ? "Inactif" : (HasSelections ? "Actif" : "Prêt");
+
+    public double WeightPercent
+    {
+        get => _weightPercent;
+        set
+        {
+            double clamped = Math.Clamp(Math.Round(value, 1), 0.0, 100.0);
+            if (SetProperty(ref _weightPercent, clamped))
+            {
+                _suppressSlotCallback = true;
+                WeightPercentText = clamped.ToString("0.#", CultureInfo.InvariantCulture);
+                _suppressSlotCallback = false;
+                if (!_suppressSlotCallback)
+                {
+                    _onFilterConfigChanged?.Invoke(Index, _isEnabled, _weightPercent);
+                }
+            }
+        }
+    }
+
+    public string WeightPercentText
+    {
+        get => _weightPercentText;
+        set
+        {
+            if (SetProperty(ref _weightPercentText, value) && !_suppressSlotCallback)
+            {
+                string norm = (value ?? string.Empty).Trim().Replace(',', '.');
+                if (double.TryParse(norm, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                {
+                    double clamped = Math.Clamp(Math.Round(parsed, 1), 0.0, 100.0);
+                    _weightPercent = clamped;
+                    _onFilterConfigChanged?.Invoke(Index, _isEnabled, _weightPercent);
+                }
+            }
+        }
+    }
+
+    public void SyncStreetConfig(bool isEnabled, double weightPercent)
+    {
+        _suppressSlotCallback = true;
+        IsEnabled = isEnabled;
+        _weightPercent = Math.Clamp(weightPercent, 0.0, 100.0);
+        _weightPercentText = _weightPercent.ToString("0.#", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(WeightPercent));
+        OnPropertyChanged(nameof(WeightPercentText));
+        _suppressSlotCallback = false;
+    }
 
     public string Name
     {
@@ -76,15 +161,43 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
             if (trimmed.Length > 30) trimmed = trimmed[..30];
             if (SetProperty(ref _name, trimmed))
             {
+                if (!_suppressAutoName)
+                {
+                    _isUserCustomName = !string.IsNullOrWhiteSpace(trimmed);
+                }
+
                 OnPropertyChanged(nameof(IsNameEmpty));
                 OnPropertyChanged(nameof(DisplayLabel));
-                _onNameChanged();
+                if (!_suppressAutoName)
+                {
+                    _onNameChanged();
+                }
             }
         }
     }
 
+    public bool IsUserCustomName => _isUserCustomName;
     public bool IsNameEmpty => string.IsNullOrWhiteSpace(Name);
     public string DisplayLabel => string.IsNullOrWhiteSpace(Name) ? $"Filtre {ShortcutLabel}" : Name;
+
+    public void ApplyAutoSuggestedName(string? autoName)
+    {
+        string target = autoName ?? string.Empty;
+        if (string.Equals(_name, target, StringComparison.Ordinal)) return;
+
+        _suppressAutoName = true;
+        _name = target;
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(IsNameEmpty));
+        OnPropertyChanged(nameof(DisplayLabel));
+        _suppressAutoName = false;
+    }
+
+    public void ResetNameTracking()
+    {
+        _isUserCustomName = false;
+        ApplyAutoSuggestedName(string.Empty);
+    }
 
     public bool IsActive
     {
@@ -113,7 +226,13 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
     public int ComboCount
     {
         get => _comboCount;
-        private set => SetProperty(ref _comboCount, value);
+        private set
+        {
+            if (SetProperty(ref _comboCount, value))
+            {
+                OnPropertyChanged(nameof(CombosText));
+            }
+        }
     }
 
     public double WeightedCombos
@@ -131,11 +250,17 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
     public bool HasSelections
     {
         get => _hasSelections;
-        private set => SetProperty(ref _hasSelections, value);
+        private set
+        {
+            if (SetProperty(ref _hasSelections, value))
+            {
+                OnPropertyChanged(nameof(StatusBadgeText));
+            }
+        }
     }
 
     public string PercentageText => PercentageFormatter.Format(Percentage);
-    public string CombosText => $"{WeightedCombos:0.#} c.";
+    public string CombosText => $"{ComboCount} c.";
 
     public void UpdateStats(double percentage, int comboCount, double weightedCombos, bool isReversed, bool hasSelections)
     {
@@ -147,11 +272,18 @@ public sealed class ColorFilterSlotViewModel : ObservableObject
     }
 }
 
+public sealed record CategoryFilterSegmentViewModel(
+    double Fraction,
+    Brush FillBrush,
+    Brush BorderBrush,
+    Thickness BorderThickness);
+
 public sealed class PostflopCategoryViewModel : ObservableObject
 {
     private bool _isSelected;
     private bool _isIsolated;
     private bool _isHoverHighlighted;
+    private double _activeFilterFraction;
     private string _hoverBadgeText = string.Empty;
     private Brush? _activeFilterBrush;
     private Brush? _activeFilterSoftBrush;
@@ -162,7 +294,12 @@ public sealed class PostflopCategoryViewModel : ObservableObject
         var color = (Color)ColorConverter.ConvertFromString(model.AccentColorHex);
         AccentBrush = new SolidColorBrush(color);
         AccentBrush.Freeze();
+        FilterSegments = new ObservableCollection<CategoryFilterSegmentViewModel>();
     }
+
+    public ObservableCollection<CategoryFilterSegmentViewModel> FilterSegments { get; }
+    public bool HasFilterSegments => FilterSegments.Count > 0;
+    public void NotifySegmentsChanged() => OnPropertyChanged(nameof(HasFilterSegments));
 
     public PostflopCategoryResult Model { get; private set; }
     public string Key => Model.Key;
@@ -173,7 +310,7 @@ public sealed class PostflopCategoryViewModel : ObservableObject
     public double Percentage => Model.Percentage;
     public double BarFraction => Math.Clamp(Model.Percentage / 100.0, 0.0, 1.0);
     public string PercentageText => PercentageFormatter.Format(Model.Percentage);
-    public string CombosText => $"{Model.WeightedCombos:0.#} c.";
+    public string CombosText => Model.MatchingCombos.Count > 0 ? $"{Model.ComboCount} c." : $"{Model.WeightedCombos:0.#} c.";
     public SolidColorBrush AccentBrush { get; }
 
     public void UpdateModel(PostflopCategoryResult model)
@@ -191,8 +328,33 @@ public sealed class PostflopCategoryViewModel : ObservableObject
     public bool IsSelected
     {
         get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
+        set
+        {
+            if (SetProperty(ref _isSelected, value))
+            {
+                OnPropertyChanged(nameof(HasPartialFilterFill));
+            }
+        }
     }
+
+    public double ActiveFilterFraction
+    {
+        get => _activeFilterFraction;
+        set
+        {
+            double clamped = Math.Clamp(value, 0.0, 1.0);
+            if (SetProperty(ref _activeFilterFraction, clamped))
+            {
+                OnPropertyChanged(nameof(HasPartialFilterFill));
+            }
+        }
+    }
+
+    public bool HasPartialFilterFill =>
+        !IsSelected &&
+        ActiveFilterFraction > 0.0001 &&
+        ActiveFilterFraction < 0.9999 &&
+        ActiveFilterSoftBrush is not null;
 
     public bool IsIsolated
     {
@@ -209,7 +371,13 @@ public sealed class PostflopCategoryViewModel : ObservableObject
     public Brush? ActiveFilterSoftBrush
     {
         get => _activeFilterSoftBrush;
-        set => SetProperty(ref _activeFilterSoftBrush, value);
+        set
+        {
+            if (SetProperty(ref _activeFilterSoftBrush, value))
+            {
+                OnPropertyChanged(nameof(HasPartialFilterFill));
+            }
+        }
     }
 
     public bool IsHoverHighlighted
@@ -295,6 +463,9 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         public HashSet<short> ManualIncluded { get; } = [];
         public HashSet<short> ManualExcluded { get; } = [];
         public bool IsReversed { get; set; }
+        public bool IsEnabled { get; set; } = true;
+        public double WeightPercent { get; set; } = 100.0;
+        public int PriorityOrder { get; set; } = int.MaxValue;
 
         public bool HasAny => SelectedCategories.Count > 0 || ManualIncluded.Count > 0 || ManualExcluded.Count > 0 || IsReversed;
 
@@ -304,6 +475,9 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             ManualIncluded.Clear();
             ManualExcluded.Clear();
             IsReversed = false;
+            IsEnabled = true;
+            WeightPercent = 100.0;
+            PriorityOrder = int.MaxValue;
         }
     }
 
@@ -350,14 +524,25 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     private int _activeFilterIndex = -1;
     private int _selectedFilterStreet; // 0 = Flop, 1 = Turn, 2 = River
     private string? _isolatedCategoryKey;
-    private bool _isRangeDnaVisible = true;
+    private bool _isRangeDnaVisible;
+    private bool _isEqrFeatureVisible;
+    private bool _isFlopFilterAppliedToTurn;
+    private bool _isTurnFilterAppliedToRiver;
+    private FilterPassMode _filterPassMode = FilterPassMode.OutsideFilters;
+    private int _nextPrioritySeq = 1;
     private bool _categoryDragTargetSelect = true;
     private bool _matrixFilterPaintAdd = true;
 
     private HandRange _baseParsedRange = HandRange.Empty;
     private HandRange _filteredRange = HandRange.Empty;
     private bool _suppressMatrixSync;
+    private bool _suppressSliderSyncOnNextDisplay;
     private bool _suppressTextureClearOnBoardSet;
+    private CancellationTokenSource? _activeRangeEqCts;
+    private string _activeRangeEquityText = "—";
+    private string _activeRangeWinTieText = "Win — · Tie —";
+    private string _activeRangeEquityHeaderText = "Équité de la range";
+    private bool _hasActiveRangeEquity;
 
     private BoardPreset? _activeTexturePreset;
 
@@ -372,6 +557,69 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     private string _activeTextureTitle = string.Empty;
     private string _activeTextureExplanation = string.Empty;
     private string _activeTextureBadge = string.Empty;
+
+    private bool _isEvCalculatorOpen;
+    private string _potBbText = "5";
+    private string _effectiveStackBbText = "100";
+    private string _betBbText = "0";
+    private string _flopPotBbText = "5";
+    private string _heroInitialStackBbText = "100";
+    private string _villainInitialStackBbText = "100";
+    private string _flopBetBbText = "0";
+    private string _turnBetBbText = "0";
+    private string _riverBetBbText = "0";
+    private string _activeBetInputText = "0";
+    private VillainThresholdUnit _activeBetUnit = VillainThresholdUnit.BigBlinds;
+    private VillainThresholdUnit _comparisonUnit = VillainThresholdUnit.PercentPot;
+    private bool _syncingStreetBet;
+    private double _optimalBetBb;
+    private string _optimalSizingSummaryText = string.Empty;
+    private double _eqrPercent = 100.0;
+    private double _cachedRawEquityPercent = 50.0;
+    private double _cachedRetainedPercent = 100.0;
+    private Card[] _evHeroCards = [];
+    private CancellationTokenSource? _evCalcCts;
+    private string _evHeroSummaryText = "Hero : Range Flop-E active";
+    private string _evFoldPercentText = "0.000 %";
+    private string _evCallPercentText = "100.0 %";
+    private string _evRawEquityText = "50.00 %";
+    private string _evRealizedEquityText = "50.00 %";
+    private string _evRequiredEquityText = "25.00 %";
+    private string _evCallValueText = "+0.00 bb";
+    private string _evBetValueText = "+0.00 bb";
+    private string _evPaidByBetterText = "0.000 %";
+    private string _evCallVerdictText = "Call rentable";
+    private bool _isCallProfitable = true;
+    private bool _isBetProfitable = true;
+    private bool _evHeroUsesExactCards;
+    private bool _evHasActiveVillainFilters;
+    private bool _hasValueCutWarning;
+    private string _valueCutWarningText = string.Empty;
+    private string _bestLineRecommendationText = string.Empty;
+    private string _smallBlindChipsText = "5";
+    private string _bigBlindChipsText = "10";
+    private bool _potStackUsesChips;
+    private string _activeVillainReadPreset = "Standard";
+    private HeroPositionMode _heroPositionMode = HeroPositionMode.FirstToAct;
+    private string _villainRaiseMultiplierText = "3";
+    private bool _hasRaiseActionInTable;
+    private string _evRaiseResponseSummaryText = string.Empty;
+    private string _facingVillainSummaryText = string.Empty;
+    private bool _syncingAutoFoldFilters;
+    private double _lastFacingVillainBetBb;
+    private IReadOnlyList<VillainProfilePreset> _villainProfiles = AppSettingsService.CreateDefaultProfiles();
+    private string _customComparisonSizingText = "50";
+    private string _customComparisonFoldText = "0.000 %";
+    private string _customComparisonCallText = "100.0 %";
+    private string _customComparisonEqVsCallText = "50.00 %";
+    private string _customComparisonPaidBetterText = "0.000 %";
+    private string _customComparisonEvText = "+0.00 bb";
+    private bool _customComparisonIsBestLine;
+    private double _lastComparisonMaxEvBb = double.NegativeInfinity;
+    private List<VillainGroupEvInput> _lastComparisonInputs = [];
+    private readonly Dictionary<string, VillainRowSavedState> _groupDecisionOverrides = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> _groupRawEquities = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> _groupPaidByBetterShares = new(StringComparer.Ordinal);
 
     private string _flopTabLabel = "Flop";
     private string _turnTabLabel = "Turn";
@@ -390,8 +638,13 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     private string _dnaDrawsLabel = "Tirages : 0.000 %";
     private string _dnaAirLabel = "Air : 0.000 %";
 
-    public PostflopAnalyzerViewModel()
+    public PostflopAnalyzerViewModel(AppUserSettings? initialSettings = null)
     {
+        var settings = initialSettings ?? AppSettingsService.Load();
+        _isRangeDnaVisible = settings.OpenRangeDnaByDefault;
+        _isEqrFeatureVisible = settings.ShowEqrFeature;
+        _villainProfiles = settings.GetEffectiveProfiles();
+
         var defaultTop20 = PreflopHandRanking.GetPercentageIntervalRange(0.0, 20.0);
         _rangeText = HandMatrix.FormatCompact(defaultTop20);
         _savedRangeBackup = _rangeText;
@@ -410,7 +663,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         ColorFilters = new ObservableCollection<ColorFilterSlotViewModel>();
         for (int f = 0; f < 5; f++)
         {
-            ColorFilters.Add(new ColorFilterSlotViewModel(f, DefaultFilterNames[f], FilterPalette[f], RebuildPieChartOnly));
+            ColorFilters.Add(new ColorFilterSlotViewModel(f, DefaultFilterNames[f], FilterPalette[f], RebuildPieChartOnly, OnFilterSlotConfigChanged));
         }
 
         PieSlices = new ObservableCollection<PieSliceData>();
@@ -425,7 +678,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         MatrixController.AttachFilterComboProvider(
             IsComboSelectedInActiveFilter,
             SetCombosSelectedInActiveFilter,
-            () => HasActiveColorFilter ? FilterPalette[ActiveFilterIndex] : null);
+            () => HasActiveColorFilter ? FilterPalette[ActiveFilterIndex] : null,
+            IsComboLockedByOtherFilter,
+            IsComboLockedBySelectedCategory,
+            GetComboFilterOwner);
         MatrixController.PaintStrokeCompleted += EndDragStroke;
         MatrixController.HoveredCellChanged += OnMatrixHoveredCellChanged;
         MatrixController.PropertyChanged += (_, args) =>
@@ -446,9 +702,18 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         RandomFullBoardCommand = new RelayCommand(DrawFullBoard);
         ClearDeadCardsCommand = new RelayCommand(() => DeadCardsText = string.Empty);
         RemoveDeadCardCommand = new RelayCommand<BoardCardSlotViewModel>(RemoveDeadCard);
+        ClearMyCardsCommand = ClearDeadCardsCommand;
+        RemoveMyCardCommand = RemoveDeadCardCommand;
         HideRangeDnaCommand = new RelayCommand(() => IsRangeDnaVisible = false);
         ShowRangeDnaCommand = new RelayCommand(() => IsRangeDnaVisible = !IsRangeDnaVisible);
+        HideEqrFeatureCommand = new RelayCommand(HideEqrFeature);
+        TogglePassModeCommand = new RelayCommand(() => IsPassOutsideFilters = !IsPassOutsideFilters);
         ClearCategoryIsolationCommand = new RelayCommand(ClearCategoryIsolation);
+        ToggleApplyCurrentStreetFilterCommand = new RelayCommand(ToggleApplyCurrentStreetFilter);
+        TogglePotStackUnitCommand = new RelayCommand(TogglePotStackUnit);
+        ToggleBetUnitCommand = new RelayCommand(ToggleBetUnit);
+        ToggleComparisonUnitCommand = new RelayCommand(ToggleComparisonUnit);
+        ApplyOptimalSizingCommand = new RelayCommand(ApplyOptimalSizing);
         ApplyBoardPresetCommand = new RelayCommand<object>(ApplyBoardPreset);
         DrawExampleFromTextureCommand = new RelayCommand(DrawExampleFromActiveTexture);
 
@@ -492,11 +757,35 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 RangeText = p.RangeText;
             }
         });
+        ToggleEvCalculatorCommand = new RelayCommand(() =>
+        {
+            IsEvCalculatorOpen = !IsEvCalculatorOpen;
+        });
+        ApplyQuickSizingCommand = new RelayCommand<string>(ApplyQuickSizing);
+        ClearEvHeroHandCommand = new RelayCommand(ClearEvHeroHand);
+        ApplyVillainReadPresetCommand = new RelayCommand<string>(ApplyVillainReadPreset);
+        SetHeroPositionCommand = new RelayCommand<string>(SetHeroPosition);
+
+        AvailableVillainProfiles = new ObservableCollection<VillainProfilePresetChipViewModel>();
+        RebuildAvailableVillainProfiles();
+
+        VillainGroupRows = new ObservableCollection<VillainGroupDecisionRowViewModel>();
+        LineComparisons = new ObservableCollection<BettingLineViewModel>();
 
         Analyze();
         MatrixController.SetInitialStrengthInterval(0.0, 20.0);
         MatrixController.ResetHistory(_rangeText);
     }
+
+    public ObservableCollection<VillainProfilePresetChipViewModel> AvailableVillainProfiles { get; }
+    public ObservableCollection<VillainGroupDecisionRowViewModel> VillainGroupRows { get; }
+    public ObservableCollection<BettingLineViewModel> LineComparisons { get; }
+
+    public RelayCommand ToggleEvCalculatorCommand { get; }
+    public RelayCommand<string> ApplyQuickSizingCommand { get; }
+    public RelayCommand ClearEvHeroHandCommand { get; }
+    public RelayCommand<string> ApplyVillainReadPresetCommand { get; }
+    public RelayCommand<string> SetHeroPositionCommand { get; }
 
     public ObservableCollection<ColorFilterSlotViewModel> ColorFilters { get; }
     public ObservableCollection<PieSliceData> PieSlices { get; }
@@ -513,9 +802,18 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     public RelayCommand RandomRiverCommand { get; }
     public RelayCommand RandomFullBoardCommand { get; }
     public RelayCommand ClearDeadCardsCommand { get; }
+    public RelayCommand ClearMyCardsCommand { get; }
+    public RelayCommand<BoardCardSlotViewModel> RemoveMyCardCommand { get; }
+    public RelayCommand ToggleApplyCurrentStreetFilterCommand { get; }
+    public RelayCommand TogglePotStackUnitCommand { get; }
+    public RelayCommand ToggleBetUnitCommand { get; }
+    public RelayCommand ToggleComparisonUnitCommand { get; }
+    public RelayCommand ApplyOptimalSizingCommand { get; }
     public RelayCommand<BoardCardSlotViewModel> RemoveDeadCardCommand { get; }
     public RelayCommand HideRangeDnaCommand { get; }
     public RelayCommand ShowRangeDnaCommand { get; }
+    public RelayCommand HideEqrFeatureCommand { get; }
+    public RelayCommand TogglePassModeCommand { get; }
     public RelayCommand ClearCategoryIsolationCommand { get; }
     public RelayCommand<object> ApplyBoardPresetCommand { get; }
     public RelayCommand DrawExampleFromTextureCommand { get; }
@@ -587,13 +885,24 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     ];
 
     public IReadOnlyList<Card> DeadCardsList => ParseDeadSafe();
-    public IReadOnlyList<BoardCardSlotViewModel> DeadCardSlots => BoardCardSlotViewModel.BuildDynamicCards(DeadCardsText, 6);
+    public IReadOnlyList<BoardCardSlotViewModel> DeadCardSlots => BoardCardSlotViewModel.BuildDynamicCards(DeadCardsText, 2);
     public bool HasDeadCards => DeadCardsList.Count > 0;
-    public bool CanAddDeadCard => DeadCardSlots.Count < 6;
+    public bool CanAddDeadCard => DeadCardSlots.Count < 2;
     public string DeadCardsSummaryText =>
         DeadCardsList.Count == 0
-            ? "Cartes mortes : aucune"
-            : $"Cartes mortes · {DeadCardsList.Count} : {string.Join(" ", DeadCardsList)}";
+            ? "Mes cartes : aucune"
+            : $"Mes cartes · {DeadCardsList.Count}/2 : {string.Join(" ", DeadCardsList)}";
+
+    public IReadOnlyList<Card> MyCardsList => DeadCardsList;
+    public IReadOnlyList<BoardCardSlotViewModel> MyCardSlots => DeadCardSlots;
+    public bool HasMyCards => HasDeadCards;
+    public bool CanAddMyCard => CanAddDeadCard;
+    public string MyCardsSummaryText => DeadCardsSummaryText;
+    public string MyCardsText
+    {
+        get => DeadCardsText;
+        set => DeadCardsText = value;
+    }
 
     public string BoardText
     {
@@ -622,6 +931,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 OnPropertyChanged(nameof(SelectedFilterStreet));
                 NotifyStreetTabFlags();
                 NotifyBoardSlotProperties();
+                RefreshCascadeAndActiveBetInput();
                 Analyze();
             }
         }
@@ -636,11 +946,20 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 _emptyHoverCache.Clear();
                 _textureHoverCache.Clear();
+                var parsed = ParseDeadSafe();
+                _evHeroCards = parsed.Length == 2 ? parsed : [];
+                EvHeroUsesExactCards = _evHeroCards.Length == 2;
                 OnPropertyChanged(nameof(DeadCardsList));
                 OnPropertyChanged(nameof(DeadCardSlots));
                 OnPropertyChanged(nameof(HasDeadCards));
                 OnPropertyChanged(nameof(CanAddDeadCard));
                 OnPropertyChanged(nameof(DeadCardsSummaryText));
+                OnPropertyChanged(nameof(MyCardsText));
+                OnPropertyChanged(nameof(MyCardsList));
+                OnPropertyChanged(nameof(MyCardSlots));
+                OnPropertyChanged(nameof(HasMyCards));
+                OnPropertyChanged(nameof(CanAddMyCard));
+                OnPropertyChanged(nameof(MyCardsSummaryText));
                 Analyze();
             }
         }
@@ -718,6 +1037,85 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
     }
 
+    public bool IsEqrFeatureVisible
+    {
+        get => _isEqrFeatureVisible;
+        set
+        {
+            if (SetProperty(ref _isEqrFeatureVisible, value))
+            {
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public bool IsPassOutsideFilters
+    {
+        get => _filterPassMode == FilterPassMode.OutsideFilters;
+        set
+        {
+            var next = value ? FilterPassMode.OutsideFilters : FilterPassMode.OnlyFiltered;
+            if (SetProperty(ref _filterPassMode, next))
+            {
+                OnPropertyChanged(nameof(PassModeLabel));
+                ReevaluateFromStreet(SelectedFilterStreet);
+            }
+        }
+    }
+
+    public string PassModeLabel => IsPassOutsideFilters ? "Passe : Hors filtres" : "Passe : Filtres";
+
+    public string ActiveRangeEquityText { get => _activeRangeEquityText; private set => SetProperty(ref _activeRangeEquityText, value); }
+    public string ActiveRangeWinTieText { get => _activeRangeWinTieText; private set => SetProperty(ref _activeRangeWinTieText, value); }
+    public string ActiveRangeEquityHeaderText { get => _activeRangeEquityHeaderText; private set => SetProperty(ref _activeRangeEquityHeaderText, value); }
+    public bool HasActiveRangeEquity { get => _hasActiveRangeEquity; private set => SetProperty(ref _hasActiveRangeEquity, value); }
+
+    private void HideEqrFeature()
+    {
+        IsEqrFeatureVisible = false;
+        var current = AppSettingsService.Load();
+        AppSettingsService.Save(current with { ShowEqrFeature = false });
+    }
+
+    private void OnFilterSlotConfigChanged(int index, bool isEnabled, double weightPercent)
+    {
+        if ((uint)index >= 5) return;
+        var slot = _streetFilters[SelectedFilterStreet][index];
+        slot.IsEnabled = isEnabled;
+        slot.WeightPercent = Math.Clamp(weightPercent, 0.0, 100.0);
+        ReevaluateFromStreet(SelectedFilterStreet);
+    }
+
+    public void ClearTemporarySelectionsAndRestoreOverview()
+    {
+        _isolatedCategoryKey = null;
+        ClearHoverBadges();
+        SyncIsolationVisuals();
+        if (MatrixController.IsFilterPaintMode && !HasAnyFilterCurrentStreet)
+        {
+            DeactivateColorFilter();
+            return;
+        }
+
+        UpdateMatrixDisplay();
+    }
+
+    public void ApplyUserSettings(AppUserSettings settings)
+    {
+        IsRangeDnaVisible = settings.OpenRangeDnaByDefault;
+        IsEqrFeatureVisible = settings.ShowEqrFeature;
+        _villainProfiles = settings.GetEffectiveProfiles();
+        RebuildAvailableVillainProfiles();
+        if (VillainGroupRows.Count > 0 && _villainProfiles.Any(p => p.IsEnabled && string.Equals(p.Id, _activeVillainReadPreset, StringComparison.OrdinalIgnoreCase)))
+        {
+            ApplyVillainReadPreset(_activeVillainReadPreset);
+        }
+        else
+        {
+            RecomputeEvSummaryFromCachedEquity();
+        }
+    }
+
     public bool IsRangeDnaHidden => !IsRangeDnaVisible;
     public bool IsCategoryIsolated => !string.IsNullOrEmpty(_isolatedCategoryKey);
     public string IsolatedCategoryLabel
@@ -726,7 +1124,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         {
             if (string.IsNullOrEmpty(_isolatedCategoryKey)) return string.Empty;
             var match = MadeHands.Concat(Draws).FirstOrDefault(x => string.Equals(x.Key, _isolatedCategoryKey, StringComparison.Ordinal));
-            return match is not null ? $"Isolé : {match.Label} · Clic droit pour tout afficher" : string.Empty;
+            return match is not null ? $"Isolé : {match.Label} · A pour tout afficher" : string.Empty;
         }
     }
 
@@ -770,6 +1168,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
             if (slot.IsReversed != value)
             {
+                if (value && slot.PriorityOrder == int.MaxValue)
+                {
+                    slot.PriorityOrder = _nextPrioritySeq++;
+                }
                 slot.IsReversed = value;
                 OnPropertyChanged(nameof(IsActiveFilterReversed));
                 ReevaluateFromStreet(SelectedFilterStreet);
@@ -786,6 +1188,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 NotifyStreetTabFlags();
                 OnPropertyChanged(nameof(IsActiveFilterReversed));
+                OnPropertyChanged(nameof(CanApplyCurrentStreetFilter));
+                OnPropertyChanged(nameof(IsCurrentStreetFilterApplied));
+                OnPropertyChanged(nameof(ApplyStreetFilterLabel));
+                RefreshCascadeAndActiveBetInput();
             }
         }
     }
@@ -800,6 +1206,49 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     public string TurnTabLabel { get => _turnTabLabel; private set => SetProperty(ref _turnTabLabel, value); }
     public string RiverTabLabel { get => _riverTabLabel; private set => SetProperty(ref _riverTabLabel, value); }
     public string UnassignedPercentText { get => _unassignedPercentText; private set => SetProperty(ref _unassignedPercentText, value); }
+
+    public bool CanApplyCurrentStreetFilter => SelectedFilterStreet < 2;
+
+    public bool IsCurrentStreetFilterApplied
+    {
+        get => SelectedFilterStreet switch
+        {
+            0 => _isFlopFilterAppliedToTurn,
+            1 => _isTurnFilterAppliedToRiver,
+            _ => false
+        };
+        set
+        {
+            bool changed = SelectedFilterStreet switch
+            {
+                0 => SetProperty(ref _isFlopFilterAppliedToTurn, value, nameof(IsCurrentStreetFilterApplied)),
+                1 => SetProperty(ref _isTurnFilterAppliedToRiver, value, nameof(IsCurrentStreetFilterApplied)),
+                _ => false
+            };
+
+            if (changed)
+            {
+                OnPropertyChanged(nameof(ApplyStreetFilterLabel));
+                if (SelectedFilterStreet < 2)
+                {
+                    ReevaluateFromStreet(SelectedFilterStreet + 1);
+                }
+            }
+        }
+    }
+
+    public string ApplyStreetFilterLabel => SelectedFilterStreet switch
+    {
+        0 => _isFlopFilterAppliedToTurn ? "Filtre → Turn actif ✓" : "Appliquer au Turn →",
+        1 => _isTurnFilterAppliedToRiver ? "Filtre → River actif ✓" : "Appliquer à la River →",
+        _ => string.Empty
+    };
+
+    private void ToggleApplyCurrentStreetFilter()
+    {
+        if (!CanApplyCurrentStreetFilter) return;
+        IsCurrentStreetFilterApplied = !IsCurrentStreetFilterApplied;
+    }
 
     public bool HasAnyFilterCurrentStreet => _streetFilters[SelectedFilterStreet].Any(f => f.HasAny);
     public bool HasCategoryFilter => HasAnyFilterCurrentStreet;
@@ -837,9 +1286,12 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
     public void DeactivateColorFilter()
     {
-        if (ActiveFilterIndex == -1 && !MatrixController.IsFilterPaintMode) return;
+        if (ActiveFilterIndex == -1 && !MatrixController.IsFilterPaintMode && _isolatedCategoryKey is null) return;
 
         ActiveFilterIndex = -1;
+        _isolatedCategoryKey = null;
+        ClearHoverBadges();
+        SyncIsolationVisuals();
         MatrixController.IsFilterPaintMode = false;
         SyncCategorySelectionVisuals();
         UpdateMatrixDisplay();
@@ -863,6 +1315,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         _isolatedCategoryKey = null;
         SelectedFilterStreet = street;
         DisplayStreetSnapshot(street);
+        ScheduleEvEquityAndSummaryUpdate();
     }
 
     public void ToggleIsolateCategory(PostflopCategoryViewModel item)
@@ -904,7 +1357,9 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
 
         var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
-        _categoryDragTargetSelect = !slot.SelectedCategories.Contains(item.Key);
+        _categoryDragTargetSelect = !slot.IsReversed
+            ? !(item.IsSelected || slot.SelectedCategories.Contains(item.Key))
+            : !slot.SelectedCategories.Contains(item.Key);
         ApplyCategoryDrag(item);
     }
 
@@ -918,12 +1373,64 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     {
         if (!HasActiveColorFilter) return;
         var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
-        bool changed = _categoryDragTargetSelect
+        bool catChanged = _categoryDragTargetSelect
             ? slot.SelectedCategories.Add(item.Key)
             : slot.SelectedCategories.Remove(item.Key);
+        bool manualChanged = false;
 
-        if (changed)
+        // Keep overlapping combos protected across all selected categories:
+        // adding a category clears prior manual exclusions for its combos;
+        // removing a category only clears manual inclusions unique to that category.
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        if (snap is not null)
         {
+            var catCombos = item.Model.MatchingCombos;
+            if (_categoryDragTargetSelect && !slot.IsReversed)
+            {
+                foreach (var c in catCombos)
+                {
+                    if (slot.ManualExcluded.Remove(c.Id))
+                    {
+                        manualChanged = true;
+                    }
+                }
+            }
+            else if (!_categoryDragTargetSelect)
+            {
+                var protectedIds = new HashSet<short>();
+                foreach (var remainingKey in slot.SelectedCategories)
+                {
+                    var other = snap.MadeHands.Concat(snap.Draws)
+                        .FirstOrDefault(r => string.Equals(r.Key, remainingKey, StringComparison.Ordinal));
+                    if (other is not null)
+                    {
+                        foreach (var oc in other.MatchingCombos)
+                        {
+                            protectedIds.Add(oc.Id);
+                        }
+                    }
+                }
+
+                foreach (var c in catCombos)
+                {
+                    if (!protectedIds.Contains(c.Id))
+                    {
+                        if (slot.ManualIncluded.Remove(c.Id))
+                        {
+                            manualChanged = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (catChanged || manualChanged)
+        {
+            if (slot.HasAny && slot.PriorityOrder == int.MaxValue)
+            {
+                slot.PriorityOrder = _nextPrioritySeq++;
+            }
+
             if (!MatrixController.IsFilterPaintMode)
             {
                 MatrixController.IsFilterPaintMode = true;
@@ -995,10 +1502,28 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             isolatedComboFilter = new HashSet<short>(cat.MatchingCombos.Select(c => c.Id));
         }
 
+        var suitFilter = MatrixController.ActiveSuitBrush;
+        var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+        var filterResult = snapshot.FilterResult;
         var cellCombos = new List<short>(12);
         foreach (var wc in snapshot.InputRange.CombosSpan)
         {
             if (isolatedComboFilter is not null && !isolatedComboFilter.Contains(wc.Combo.Id))
+            {
+                continue;
+            }
+
+            if (suitFilter is Suit targetSuit &&
+                wc.Combo.Card1.Suit != targetSuit &&
+                wc.Combo.Card2.Suit != targetSuit)
+            {
+                continue;
+            }
+
+            // Protect combos already claimed by another active filter or already included via a selected whole category:
+            // they cannot be added or removed by clicking/dragging on the matrix (e.g. inside an isolated draw category).
+            if (IsComboLockedByOtherFilter(wc.Combo, filterResult) ||
+                IsComboLockedBySelectedCategory(wc.Combo, slot, snapshot))
             {
                 continue;
             }
@@ -1012,8 +1537,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         if (cellCombos.Count == 0) return;
 
-        var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
-        var filterResult = snapshot.FilterResult;
+        if (slot.PriorityOrder == int.MaxValue)
+        {
+            slot.PriorityOrder = _nextPrioritySeq++;
+        }
 
         if (isBegin)
         {
@@ -1099,14 +1626,137 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         return filterResult.Filters[ActiveFilterIndex].AssignedRange.Contains(combo);
     }
 
+    private bool IsComboLockedByOtherFilter(Combo combo)
+    {
+        var filterResult = _streetSnapshots[SelectedFilterStreet]?.FilterResult;
+        return IsComboLockedByOtherFilter(combo, filterResult);
+    }
+
+    private bool IsComboLockedByOtherFilter(Combo combo, StreetFilterResult? filterResult)
+    {
+        if (!HasActiveColorFilter || filterResult is null) return false;
+        return filterResult.ComboToFilterIndex.TryGetValue(combo.Id, out int ownerIdx) &&
+               ownerIdx != ActiveFilterIndex &&
+               filterResult.UnassignedRange.GetWeight(combo) <= 1e-9;
+    }
+
+    private bool IsComboLockedBySelectedCategory(Combo combo)
+    {
+        if (!HasActiveColorFilter) return false;
+        var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        return IsComboLockedBySelectedCategory(combo, slot, snap);
+    }
+
+    private (int FilterIndex, Color Color, string FilterName)? GetComboFilterOwner(Combo combo)
+    {
+        var filterResult = _streetSnapshots[SelectedFilterStreet]?.FilterResult;
+        if (filterResult is not null && filterResult.ComboToFilterIndex.TryGetValue(combo.Id, out int ownerIdx))
+        {
+            return (ownerIdx, FilterPalette[ownerIdx], ColorFilters[ownerIdx].DisplayLabel);
+        }
+
+        return null;
+    }
+
+    public void SelectRemainingInActiveFilter()
+    {
+        if (!HasActiveColorFilter) return;
+
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        if (snap is null || snap.InputRange.IsEmpty) return;
+
+        var filterResult = snap.FilterResult;
+        var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+
+        HandRange source = filterResult is { HasActiveFilters: true }
+            ? filterResult.UnassignedRange
+            : snap.InputRange;
+
+        bool changed = false;
+        foreach (var wc in source.CombosSpan)
+        {
+            if (wc.Weight <= 1e-9) continue;
+            if (IsComboLockedByOtherFilter(wc.Combo, filterResult) ||
+                IsComboLockedBySelectedCategory(wc.Combo, slot, snap))
+            {
+                continue;
+            }
+
+            short id = wc.Combo.Id;
+            if (!slot.IsReversed)
+            {
+                if (slot.ManualExcluded.Remove(id)) changed = true;
+                if (slot.ManualIncluded.Add(id)) changed = true;
+            }
+            else
+            {
+                if (slot.ManualIncluded.Remove(id)) changed = true;
+                if (slot.ManualExcluded.Add(id)) changed = true;
+            }
+        }
+
+        if (!changed) return;
+
+        if (slot.PriorityOrder == int.MaxValue)
+        {
+            slot.PriorityOrder = _nextPrioritySeq++;
+        }
+
+        if (!MatrixController.IsFilterPaintMode)
+        {
+            MatrixController.IsFilterPaintMode = true;
+        }
+
+        ReevaluateFromStreet(SelectedFilterStreet);
+    }
+
+    private static bool IsComboLockedBySelectedCategory(Combo combo, StreetFilterSlotData slot, StreetPipelineSnapshot? snap)
+    {
+        if (slot.IsReversed || snap is null || slot.SelectedCategories.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var cat in snap.MadeHands.Concat(snap.Draws))
+        {
+            if (!slot.SelectedCategories.Contains(cat.Key))
+            {
+                continue;
+            }
+
+            foreach (var c in cat.MatchingCombos)
+            {
+                if (c.Id == combo.Id)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private void SetCombosSelectedInActiveFilter(IReadOnlyList<Combo> combos, bool add)
     {
         if (!HasActiveColorFilter || combos.Count == 0) return;
 
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        var filterResult = snap?.FilterResult;
         var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+        var unlocked = combos
+            .Where(c => !IsComboLockedByOtherFilter(c, filterResult) &&
+                        !IsComboLockedBySelectedCategory(c, slot, snap))
+            .ToList();
+        if (unlocked.Count == 0) return;
+        if (slot.PriorityOrder == int.MaxValue)
+        {
+            slot.PriorityOrder = _nextPrioritySeq++;
+        }
+
         if (!slot.IsReversed)
         {
-            foreach (var combo in combos)
+            foreach (var combo in unlocked)
             {
                 if (add)
                 {
@@ -1122,7 +1772,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
         else
         {
-            foreach (var combo in combos)
+            foreach (var combo in unlocked)
             {
                 if (add)
                 {
@@ -1144,6 +1794,11 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     {
         if (filterVm is null) return;
         _streetFilters[SelectedFilterStreet][filterVm.Index].Clear();
+        bool anyOtherStreetHas = Enumerable.Range(0, 3).Any(s => _streetFilters[s][filterVm.Index].HasAny);
+        if (!anyOtherStreetHas)
+        {
+            filterVm.ResetNameTracking();
+        }
         OnPropertyChanged(nameof(IsActiveFilterReversed));
         if (MatrixController.IsDragPainting)
         {
@@ -1160,6 +1815,11 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         for (int f = 0; f < 5; f++)
         {
             _streetFilters[SelectedFilterStreet][f].Clear();
+            bool anyOtherStreetHas = Enumerable.Range(0, 3).Any(s => _streetFilters[s][f].HasAny);
+            if (!anyOtherStreetHas)
+            {
+                ColorFilters[f].ResetNameTracking();
+            }
         }
 
         OnPropertyChanged(nameof(IsActiveFilterReversed));
@@ -1182,6 +1842,11 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 _streetFilters[s][f].Clear();
             }
+        }
+
+        for (int f = 0; f < 5; f++)
+        {
+            ColorFilters[f].ResetNameTracking();
         }
 
         OnPropertyChanged(nameof(IsActiveFilterReversed));
@@ -1219,11 +1884,12 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             foreach (var c in _exactCards) map.TryAdd(c, "Main");
         }
 
-        if (!string.Equals(excludeOwner, "Mort", StringComparison.Ordinal))
+        if (!string.Equals(excludeOwner, "Mort", StringComparison.Ordinal) &&
+            !string.Equals(excludeOwner, "Hero", StringComparison.Ordinal))
         {
             try
             {
-                foreach (var c in Card.ParseCards(DeadCardsText)) map.TryAdd(c, "Mort");
+                foreach (var c in Card.ParseCards(DeadCardsText)) map.TryAdd(c, "Hero");
             }
             catch { }
         }
@@ -1645,7 +2311,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             var dMask = CardMask.FromCards(dead);
             if (bMask.Overlaps(dMask))
             {
-                BoardError = "Le board et les cartes mortes se chevauchent.";
+                BoardError = "Le board et mes cartes se chevauchent.";
                 return;
             }
 
@@ -1770,6 +2436,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
             StatusText = $"Flop-E · Sans board · {preflop.AvailableCombos:N0} combos · Équité moy. vs random : {PercentageFormatter.Format(preflop.AverageShowdownEquityVsRandomPct)}";
             UpdateMatrixDisplay();
+            ScheduleActiveRangeEquityUpdate();
             return;
         }
 
@@ -1846,13 +2513,15 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         EvaluateStreetFilter(0);
 
-        // STREET 1: TURN (board[0..4]) — Strictly built from Flop's retained union!
+        // STREET 1: TURN (board[0..4]) — Gated by explicit Flop -> Turn activation button!
         if (board.Length >= 4)
         {
             if (startFromStreet <= 1 || _streetSnapshots[1] is null)
             {
                 var turnBoard = board.Take(4).ToArray();
-                var flopRetained = _streetSnapshots[0]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[0]!.InputRange;
+                var flopRetained = _isFlopFilterAppliedToTurn
+                    ? (_streetSnapshots[0]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[0]!.InputRange)
+                    : _streetSnapshots[0]!.InputRange;
                 var turnInput = flopRetained.ApplyCardRemoval(board[3].Mask);
 
                 if (turnInput.IsEmpty)
@@ -1890,12 +2559,14 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             _streetSnapshots[1] = null;
         }
 
-        // STREET 2: RIVER (board[0..5]) — Strictly built from Turn's retained union!
+        // STREET 2: RIVER (board[0..5]) — Gated by explicit Turn -> River activation button!
         if (board.Length == 5)
         {
             if (startFromStreet <= 2 || _streetSnapshots[2] is null)
             {
-                var turnRetained = _streetSnapshots[1]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[1]!.InputRange;
+                var turnRetained = _isTurnFilterAppliedToRiver
+                    ? (_streetSnapshots[1]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[1]!.InputRange)
+                    : _streetSnapshots[1]!.InputRange;
                 var riverInput = turnRetained.ApplyCardRemoval(board[4].Mask);
 
                 if (riverInput.IsEmpty)
@@ -1952,11 +2623,42 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 mem.SelectedCategories,
                 mem.ManualIncluded,
                 mem.ManualExcluded,
-                mem.IsReversed);
+                mem.IsReversed,
+                mem.WeightPercent,
+                mem.IsEnabled,
+                mem.PriorityOrder);
         }
 
         var allCats = snap.MadeHands.Concat(snap.Draws).ToList();
-        snap.FilterResult = StreetFilterEvaluator.Evaluate(snap.InputRange, allCats, defs);
+        snap.FilterResult = StreetFilterEvaluator.Evaluate(snap.InputRange, allCats, defs, _filterPassMode);
+
+        if (street == SelectedFilterStreet)
+        {
+            var boardCards = ParseBoardSafe();
+            for (int f = 0; f < 5; f++)
+            {
+                if (ColorFilters[f].IsUserCustomName)
+                {
+                    continue;
+                }
+
+                var mem = _streetFilters[street][f];
+                var eval = snap.FilterResult.Filters[f];
+                if (mem.HasAny)
+                {
+                    var bucket = HandStrengthClassifier.InferDominantBucket(
+                        eval.AssignedRange,
+                        allCats,
+                        mem.SelectedCategories,
+                        boardCards);
+                    ColorFilters[f].ApplyAutoSuggestedName(HandStrengthClassifier.GetBucketLabel(bucket));
+                }
+                else if (!Enumerable.Range(0, 3).Any(s => _streetFilters[s][f].HasAny))
+                {
+                    ColorFilters[f].ApplyAutoSuggestedName(string.Empty);
+                }
+            }
+        }
     }
 
     private void DisplayStreetSnapshot(int street)
@@ -2001,54 +2703,181 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         SyncCategorySelectionVisuals();
         SyncIsolationVisuals();
         UpdateColorFilterStatsAndPie(snap.FilterResult);
+        for (int f = 0; f < 5; f++)
+        {
+            var mem = _streetFilters[street][f];
+            ColorFilters[f].SyncStreetConfig(mem.IsEnabled, mem.WeightPercent);
+        }
         OnPropertyChanged(nameof(HasAnyFilterCurrentStreet));
         OnPropertyChanged(nameof(HasCategoryFilter));
         OnPropertyChanged(nameof(IsActiveFilterReversed));
 
         UpdateMatrixDisplay();
+        ScheduleActiveRangeEquityUpdate();
     }
+
+    private static readonly Brush UnassignedSegmentBorder = CreateFrozenBrush(0xE2, 0xE8, 0xF0);
+    private static readonly Brush UnassignedSegmentFill = CreateFrozenBrush(0xF8, 0xFA, 0xFC);
 
     private void SyncCategorySelectionVisuals()
     {
         var activeSlot = HasActiveColorFilter ? _streetFilters[SelectedFilterStreet][ActiveFilterIndex] : null;
         var activeColor = HasActiveColorFilter ? ColorFilters[ActiveFilterIndex] : null;
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        var filterResult = snap?.FilterResult;
+        var activeAssigned = HasActiveColorFilter && filterResult is not null
+            ? filterResult.Filters[ActiveFilterIndex].AssignedRange
+            : null;
 
         void ApplyTo(IEnumerable<PostflopCategoryViewModel> items)
         {
             foreach (var item in items)
             {
-                bool inActive = activeSlot is not null && activeSlot.SelectedCategories.Contains(item.Key);
-                item.IsSelected = inActive;
-                if (inActive && activeColor is not null)
+                item.FilterSegments.Clear();
+
+                // 1. Build multi-filter proportional segments (fill + contour) — kept visible even after finishing filter edit!
+                var filterParts = new List<(int FilterIdx, double Frac)>(5);
+                if (snap is not null && item.Model.MatchingCombos.Count > 0 && filterResult is { HasActiveFilters: true })
                 {
-                    item.ActiveFilterBrush = activeColor.Brush;
-                    item.ActiveFilterSoftBrush = activeColor.SoftBackgroundBrush;
+                    double totalW = 0.0;
+                    int totalCnt = 0;
+                    foreach (var c in item.Model.MatchingCombos)
+                    {
+                        double inW = snap.InputRange.GetWeight(c);
+                        if (inW <= 0.0) continue;
+                        totalW += inW;
+                        totalCnt++;
+                    }
+
+                    if (totalCnt > 0)
+                    {
+                        for (int f = 0; f < 5; f++)
+                        {
+                            var fRange = filterResult.Filters[f].AssignedRange;
+                            if (fRange.IsEmpty) continue;
+                            double selW = 0.0;
+                            int selCnt = 0;
+                            foreach (var c in item.Model.MatchingCombos)
+                            {
+                                double inW = snap.InputRange.GetWeight(c);
+                                if (inW <= 0.0) continue;
+                                if (fRange.Contains(c))
+                                {
+                                    selW += inW;
+                                    selCnt++;
+                                }
+                            }
+
+                            if (selCnt > 0)
+                            {
+                                double fracF = selCnt == totalCnt
+                                    ? 1.0
+                                    : Math.Clamp(totalW > 0.0 ? selW / totalW : (double)selCnt / totalCnt, 0.0, 1.0);
+                                if (fracF > 0.0001)
+                                {
+                                    filterParts.Add((f, fracF));
+                                }
+                            }
+                        }
+                    }
+                    else if (HasActiveColorFilter && activeSlot is not null && !activeSlot.IsReversed && activeSlot.SelectedCategories.Contains(item.Key))
+                    {
+                        filterParts.Add((ActiveFilterIndex, 1.0));
+                    }
                 }
                 else
                 {
-                    // Show if claimed by another filter
-                    int otherIdx = -1;
                     for (int f = 0; f < 5; f++)
                     {
-                        if (_streetFilters[SelectedFilterStreet][f].SelectedCategories.Contains(item.Key))
+                        var slotF = _streetFilters[SelectedFilterStreet][f];
+                        if (!slotF.HasAny) continue;
+                        bool hitF = slotF.IsReversed
+                            ? !slotF.SelectedCategories.Contains(item.Key)
+                            : slotF.SelectedCategories.Contains(item.Key);
+                        if (hitF)
                         {
-                            otherIdx = f;
-                            break;
+                            filterParts.Add((f, 1.0));
                         }
                     }
 
-                    if (otherIdx >= 0)
+                    if (filterParts.Count > 1)
                     {
-                        item.IsSelected = true;
-                        item.ActiveFilterBrush = ColorFilters[otherIdx].Brush;
-                        item.ActiveFilterSoftBrush = ColorFilters[otherIdx].SoftBackgroundBrush;
-                    }
-                    else
-                    {
-                        item.ActiveFilterBrush = null;
-                        item.ActiveFilterSoftBrush = null;
+                        double split = 1.0 / filterParts.Count;
+                        for (int i = 0; i < filterParts.Count; i++)
+                        {
+                            filterParts[i] = (filterParts[i].FilterIdx, split);
+                        }
                     }
                 }
+
+                if (filterParts.Count > 0)
+                {
+                    double sumF = filterParts.Sum(p => p.Frac);
+                    if (sumF > 1.0)
+                    {
+                        for (int i = 0; i < filterParts.Count; i++)
+                        {
+                            filterParts[i] = (filterParts[i].FilterIdx, filterParts[i].Frac / sumF);
+                        }
+                        sumF = 1.0;
+                    }
+
+                    double unassignedTail = 1.0 - sumF;
+                    bool hasTail = unassignedTail > 0.005;
+                    int segTotal = filterParts.Count + (hasTail ? 1 : 0);
+
+                    for (int i = 0; i < filterParts.Count; i++)
+                    {
+                        var (fIdx, fFrac) = filterParts[i];
+                        var colSlot = ColorFilters[fIdx];
+                        Thickness bdr = segTotal == 1
+                            ? new Thickness(1.4)
+                            : (i == 0
+                                ? new Thickness(1.4, 1.4, 0, 1.4)
+                                : (i == segTotal - 1 ? new Thickness(0, 1.4, 1.4, 1.4) : new Thickness(0, 1.4, 0, 1.4)));
+                        item.FilterSegments.Add(new CategoryFilterSegmentViewModel(fFrac, colSlot.SoftBackgroundBrush, colSlot.Brush, bdr));
+                    }
+
+                    if (hasTail)
+                    {
+                        item.FilterSegments.Add(new CategoryFilterSegmentViewModel(
+                            unassignedTail,
+                            UnassignedSegmentFill,
+                            UnassignedSegmentBorder,
+                            new Thickness(0, 1.2, 1.2, 1.2)));
+                    }
+                }
+
+                item.NotifySegmentsChanged();
+
+                // 2. Maintain active-filter toggle state for BeginCategoryDrag / active-filter border
+                if (!HasActiveColorFilter || activeSlot is null || activeColor is null)
+                {
+                    item.IsSelected = false;
+                    item.ActiveFilterFraction = 0.0;
+                    item.ActiveFilterBrush = null;
+                    item.ActiveFilterSoftBrush = null;
+                    continue;
+                }
+
+                double activeFrac = 0.0;
+                int activeMatchIdx = filterParts.FindIndex(p => p.FilterIdx == ActiveFilterIndex);
+                if (activeMatchIdx >= 0)
+                {
+                    activeFrac = filterParts[activeMatchIdx].Frac;
+                }
+                else if (snap is not null && item.Model.MatchingCombos.Count > 0 && activeAssigned is not null)
+                {
+                    int totalCnt = item.Model.MatchingCombos.Count(c => snap.InputRange.GetWeight(c) > 0.0);
+                    int selCnt = item.Model.MatchingCombos.Count(c => snap.InputRange.GetWeight(c) > 0.0 && activeAssigned.Contains(c));
+                    activeFrac = totalCnt > 0 ? (double)selCnt / totalCnt : 0.0;
+                }
+
+                bool full = activeFrac >= 0.9999;
+                item.ActiveFilterBrush = activeFrac > 0.0001 ? activeColor.Brush : null;
+                item.ActiveFilterSoftBrush = activeFrac > 0.0001 ? activeColor.SoftBackgroundBrush : null;
+                item.ActiveFilterFraction = full ? 1.0 : activeFrac;
+                item.IsSelected = full;
             }
         }
 
@@ -2119,6 +2948,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                     double rawPct = mem.IsReversed
                         ? Math.Max(0.0, 100.0 - Math.Min(100.0, catSum))
                         : Math.Min(100.0, catSum);
+                    rawPct *= Math.Clamp(mem.WeightPercent / 100.0, 0.0, 1.0);
 
                     pct = PercentageFormatter.ClampPercent(Math.Min(rawPct, Math.Max(0.0, 100.0 - usedPct)));
                     weight = pct / 100.0 * result.InputRange.TotalWeight;
@@ -2137,6 +2967,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         }
 
         RebuildPieChartOnly();
+        ScheduleEvEquityAndSummaryUpdate();
     }
 
     private void RebuildPieChartOnly()
@@ -2274,7 +3105,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         if (MatrixController.IsDragPainting)
         {
-            // Keep UI typing & range text synced in real time without blocking paint with 50k MC
+            // Keep UI typing & range text synced in real time while applying blockers on next full Analyze
             _rangeText = newRangeText;
             if (!IsExactHandMode)
             {
@@ -2284,9 +3115,10 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             return;
         }
 
-        _suppressMatrixSync = true;
-        RangeText = newRangeText;
+        _suppressSliderSyncOnNextDisplay = MatrixController.IsApplyingSliderInterval;
         _suppressMatrixSync = false;
+        RangeText = newRangeText;
+        _suppressSliderSyncOnNextDisplay = false;
     }
 
     private void DisplaySingleCategoryOverlay(PostflopCategoryViewModel match)
@@ -2327,7 +3159,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                     map,
                     FilterPalette,
                     $"Isolé : {cat.Label} · {isolatedRange.Count:N0} c.",
-                    allowFilterPainting: HasActiveColorFilter);
+                    allowFilterPainting: HasActiveColorFilter,
+                    isolatedBaseColor: Color.FromRgb(0xD9, 0x46, 0xEF));
                 if (MatrixController.IsComboPopoverOpen)
                 {
                     MatrixController.RefreshComboPopoverStates();
@@ -2364,7 +3197,9 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                     ? $"Matrice 13×13 · Texture {_activeTexturePreset.Name}"
                     : "Matrice 13×13");
 
-            bool syncSlider = !string.Equals(_lastSyncedRangeText, _rangeText, StringComparison.Ordinal);
+            bool syncSlider = !_suppressSliderSyncOnNextDisplay &&
+                              !MatrixController.IsApplyingSliderInterval &&
+                              !string.Equals(_lastSyncedRangeText, _rangeText, StringComparison.Ordinal);
             _lastSyncedRangeText = _rangeText;
             MatrixController.DisplayEditableRange(_filteredRange, _rangeText, title, recordHistory: false, syncSlider: syncSlider);
         }
@@ -2394,4 +3229,1905 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         brush.Freeze();
         return brush;
     }
+
+    // =========================================================================
+    // EV & POT ODDS CALCULATOR + "POT & MISES" BAR
+    // =========================================================================
+
+    public bool IsEvCalculatorOpen
+    {
+        get => _isEvCalculatorOpen;
+        set
+        {
+            if (SetProperty(ref _isEvCalculatorOpen, value))
+            {
+                OnPropertyChanged(nameof(IsPieChartVisible));
+                OnPropertyChanged(nameof(EvCalculatorToggleLabel));
+                OnPropertyChanged(nameof(RightBottomCardTitle));
+                if (value)
+                {
+                    ScheduleEvEquityAndSummaryUpdate();
+                }
+            }
+        }
+    }
+
+    public bool IsPieChartVisible => !IsEvCalculatorOpen;
+    public string EvCalculatorToggleLabel => IsEvCalculatorOpen ? "Graphe" : "Calcul des cotes";
+    public string RightBottomCardTitle => IsEvCalculatorOpen ? "Calculateur d'EV & Cotes" : "Répartition";
+
+    public string FlopPotBbText
+    {
+        get => _flopPotBbText;
+        set
+        {
+            if (SetProperty(ref _flopPotBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string HeroInitialStackBbText
+    {
+        get => _heroInitialStackBbText;
+        set
+        {
+            if (SetProperty(ref _heroInitialStackBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string VillainInitialStackBbText
+    {
+        get => _villainInitialStackBbText;
+        set
+        {
+            if (SetProperty(ref _villainInitialStackBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string FlopBetBbText
+    {
+        get => _flopBetBbText;
+        set
+        {
+            if (SetProperty(ref _flopBetBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string TurnBetBbText
+    {
+        get => _turnBetBbText;
+        set
+        {
+            if (SetProperty(ref _turnBetBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string RiverBetBbText
+    {
+        get => _riverBetBbText;
+        set
+        {
+            if (SetProperty(ref _riverBetBbText, value))
+            {
+                RefreshCascadeAndActiveBetInput();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public double SmallBlindChips => ParseBbInput(_smallBlindChipsText, 5.0);
+    public double BigBlindChips => Math.Max(0.01, ParseBbInput(_bigBlindChipsText, 10.0));
+    public string PotStackUnitLabel => _potStackUsesChips ? "j." : "bb";
+    public bool PotStackUsesChips => _potStackUsesChips;
+
+    public string SmallBlindChipsText
+    {
+        get => _smallBlindChipsText;
+        set
+        {
+            if (SetProperty(ref _smallBlindChipsText, value))
+            {
+                OnPropertyChanged(nameof(SmallBlindChips));
+            }
+        }
+    }
+
+    public string BigBlindChipsText
+    {
+        get => _bigBlindChipsText;
+        set
+        {
+            if (SetProperty(ref _bigBlindChipsText, value))
+            {
+                OnPropertyChanged(nameof(BigBlindChips));
+                RefreshCascadeAndActiveBetInput();
+                foreach (var row in VillainGroupRows)
+                {
+                    row.NotifyBlindChanged();
+                }
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    private void TogglePotStackUnit()
+    {
+        double bbChips = BigBlindChips;
+        bool nextChips = !_potStackUsesChips;
+
+        string ConvertField(string txt, double fallbackBb)
+        {
+            double val = ParseBbInput(txt, _potStackUsesChips ? fallbackBb * bbChips : fallbackBb);
+            double converted = nextChips ? val * bbChips : val / bbChips;
+            return converted <= 0.0 ? "0" : Math.Round(converted, 2).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        _syncingStreetBet = true;
+        _flopPotBbText = ConvertField(_flopPotBbText, 5.0);
+        _heroInitialStackBbText = ConvertField(_heroInitialStackBbText, 100.0);
+        _villainInitialStackBbText = ConvertField(_villainInitialStackBbText, 100.0);
+        _flopBetBbText = ConvertField(_flopBetBbText, 0.0);
+        _turnBetBbText = ConvertField(_turnBetBbText, 0.0);
+        _riverBetBbText = ConvertField(_riverBetBbText, 0.0);
+        _potStackUsesChips = nextChips;
+
+        OnPropertyChanged(nameof(PotStackUsesChips));
+        OnPropertyChanged(nameof(PotStackUnitLabel));
+        OnPropertyChanged(nameof(FlopPotBbText));
+        OnPropertyChanged(nameof(HeroInitialStackBbText));
+        OnPropertyChanged(nameof(VillainInitialStackBbText));
+        OnPropertyChanged(nameof(FlopBetBbText));
+        OnPropertyChanged(nameof(TurnBetBbText));
+        OnPropertyChanged(nameof(RiverBetBbText));
+        _syncingStreetBet = false;
+
+        RefreshCascadeAndActiveBetInput();
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    private double InputFieldToBb(string text, double fallbackBb)
+    {
+        double raw = ParseBbInput(text, _potStackUsesChips ? fallbackBb * BigBlindChips : fallbackBb);
+        return _potStackUsesChips ? EvCalculator.ChipsToBb(raw, BigBlindChips) : raw;
+    }
+
+    public MultiStreetPotCascade CurrentCascade => EvCalculator.ComputeMultiStreetStates(
+        InputFieldToBb(FlopPotBbText, 5.0),
+        InputFieldToBb(HeroInitialStackBbText, 100.0),
+        InputFieldToBb(VillainInitialStackBbText, 100.0),
+        InputFieldToBb(FlopBetBbText, 0.0),
+        InputFieldToBb(TurnBetBbText, 0.0),
+        InputFieldToBb(RiverBetBbText, 0.0));
+
+    public StreetPotSnapshot GetActiveStreetState()
+    {
+        var c = CurrentCascade;
+        return SelectedFilterStreet switch
+        {
+            1 => c.Turn,
+            2 => c.River,
+            _ => c.Flop
+        };
+    }
+
+    public string ActiveStreetName => SelectedFilterStreet switch
+    {
+        1 => "Turn",
+        2 => "River",
+        _ => "Flop"
+    };
+
+    private string FormatPotChipPairBb(double bb) =>
+        $"{bb:0.##} bb · {EvCalculator.BbToChips(bb, BigBlindChips):0.##} j.";
+
+    public string FlopPotDisplay => FormatPotChipPairBb(CurrentCascade.Flop.PotBb);
+    public string FlopEffStackDisplay => FormatPotChipPairBb(CurrentCascade.Flop.EffectiveStackBb);
+    public string TurnPotDisplay => FormatPotChipPairBb(CurrentCascade.Turn.PotBb);
+    public string TurnHeroStackDisplay => FormatPotChipPairBb(CurrentCascade.Turn.HeroStackBb);
+    public string TurnVillainStackDisplay => FormatPotChipPairBb(CurrentCascade.Turn.VillainStackBb);
+    public string TurnEffStackDisplay => FormatPotChipPairBb(CurrentCascade.Turn.EffectiveStackBb);
+    public string RiverPotDisplay => FormatPotChipPairBb(CurrentCascade.River.PotBb);
+    public string RiverHeroStackDisplay => FormatPotChipPairBb(CurrentCascade.River.HeroStackBb);
+    public string RiverVillainStackDisplay => FormatPotChipPairBb(CurrentCascade.River.VillainStackBb);
+    public string RiverEffStackDisplay => FormatPotChipPairBb(CurrentCascade.River.EffectiveStackBb);
+
+    public string BetUnitLabel => _activeBetUnit switch
+    {
+        VillainThresholdUnit.PercentPot => "% Pot",
+        VillainThresholdUnit.Chips => "j.",
+        _ => "bb"
+    };
+
+    public string ComparisonUnitLabel => _comparisonUnit switch
+    {
+        VillainThresholdUnit.PercentPot => "% Pot",
+        VillainThresholdUnit.Chips => "j.",
+        _ => "bb"
+    };
+
+    public string ActiveBetEquivalenceText
+    {
+        get
+        {
+            var st = GetActiveStreetState();
+            double betBb = st.CommittedBetBb;
+            double pct = st.PotBb > 0.0 ? betBb / st.PotBb * 100.0 : 0.0;
+            double chips = EvCalculator.BbToChips(betBb, BigBlindChips);
+            return $"{pct:0.#} % · {betBb:0.##} bb · {chips:0.##} j.";
+        }
+    }
+
+    public string ActiveBetInputText
+    {
+        get => _activeBetInputText;
+        set
+        {
+            if (SetProperty(ref _activeBetInputText, value) && !_syncingStreetBet)
+            {
+                double parsed = ParseBbInput(value, 0.0);
+                double pot = GetActiveStreetState().PotBb;
+                double betBb = _activeBetUnit switch
+                {
+                    VillainThresholdUnit.PercentPot => pot * (parsed / 100.0),
+                    VillainThresholdUnit.Chips => EvCalculator.ChipsToBb(parsed, BigBlindChips),
+                    _ => parsed
+                };
+
+                _syncingStreetBet = true;
+                SetActiveStreetBetBb(betBb);
+                _syncingStreetBet = false;
+                RefreshCascadeOutputs();
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    private void SetActiveStreetBetBb(double betBb)
+    {
+        double valInStreetUnit = _potStackUsesChips
+            ? EvCalculator.BbToChips(Math.Max(0.0, betBb), BigBlindChips)
+            : Math.Max(0.0, betBb);
+        string txt = valInStreetUnit.ToString("0.##", CultureInfo.InvariantCulture);
+        switch (SelectedFilterStreet)
+        {
+            case 1:
+                _turnBetBbText = txt;
+                OnPropertyChanged(nameof(TurnBetBbText));
+                break;
+            case 2:
+                _riverBetBbText = txt;
+                OnPropertyChanged(nameof(RiverBetBbText));
+                break;
+            default:
+                _flopBetBbText = txt;
+                OnPropertyChanged(nameof(FlopBetBbText));
+                break;
+        }
+        _betBbText = Math.Max(0.0, betBb).ToString("0.##", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(BetBbText));
+    }
+
+    private void RefreshCascadeAndActiveBetInput()
+    {
+        RefreshCascadeOutputs();
+        if (_syncingStreetBet) return;
+
+        var active = GetActiveStreetState();
+        _potBbText = active.PotBb.ToString("0.##", CultureInfo.InvariantCulture);
+        _effectiveStackBbText = active.EffectiveStackBb.ToString("0.##", CultureInfo.InvariantCulture);
+        _betBbText = active.CommittedBetBb.ToString("0.##", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(PotBbText));
+        OnPropertyChanged(nameof(EffectiveStackBbText));
+        OnPropertyChanged(nameof(BetBbText));
+
+        _syncingStreetBet = true;
+        double displayed = _activeBetUnit switch
+        {
+            VillainThresholdUnit.PercentPot => active.PotBb > 0.0 ? active.CommittedBetBb / active.PotBb * 100.0 : 0.0,
+            VillainThresholdUnit.Chips => EvCalculator.BbToChips(active.CommittedBetBb, BigBlindChips),
+            _ => active.CommittedBetBb
+        };
+        _activeBetInputText = displayed.ToString("0.##", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(ActiveBetInputText));
+        _syncingStreetBet = false;
+    }
+
+    private void RefreshCascadeOutputs()
+    {
+        OnPropertyChanged(nameof(ActiveStreetName));
+        OnPropertyChanged(nameof(ActiveBetEquivalenceText));
+        OnPropertyChanged(nameof(FlopPotDisplay));
+        OnPropertyChanged(nameof(FlopEffStackDisplay));
+        OnPropertyChanged(nameof(TurnPotDisplay));
+        OnPropertyChanged(nameof(TurnHeroStackDisplay));
+        OnPropertyChanged(nameof(TurnVillainStackDisplay));
+        OnPropertyChanged(nameof(TurnEffStackDisplay));
+        OnPropertyChanged(nameof(RiverPotDisplay));
+        OnPropertyChanged(nameof(RiverHeroStackDisplay));
+        OnPropertyChanged(nameof(RiverVillainStackDisplay));
+        OnPropertyChanged(nameof(RiverEffStackDisplay));
+    }
+
+    private void ToggleBetUnit()
+    {
+        _activeBetUnit = _activeBetUnit switch
+        {
+            VillainThresholdUnit.PercentPot => VillainThresholdUnit.BigBlinds,
+            VillainThresholdUnit.BigBlinds => VillainThresholdUnit.Chips,
+            _ => VillainThresholdUnit.PercentPot
+        };
+        OnPropertyChanged(nameof(BetUnitLabel));
+        RefreshCascadeAndActiveBetInput();
+    }
+
+    private void ToggleComparisonUnit()
+    {
+        double activePot = Math.Max(0.01, GetActiveStreetState().PotBb);
+        double curCustom = ParseBbInput(_customComparisonSizingText, 50.0);
+        var nextUnit = _comparisonUnit switch
+        {
+            VillainThresholdUnit.PercentPot => VillainThresholdUnit.BigBlinds,
+            VillainThresholdUnit.BigBlinds => VillainThresholdUnit.Chips,
+            _ => VillainThresholdUnit.PercentPot
+        };
+        double convertedCustom = EvCalculator.ConvertThresholdValue(curCustom, _comparisonUnit, nextUnit, activePot, BigBlindChips);
+
+        _comparisonUnit = nextUnit;
+        _customComparisonSizingText = convertedCustom <= 0.0
+            ? "0"
+            : Math.Round(convertedCustom, 2).ToString("0.##", CultureInfo.InvariantCulture);
+
+        OnPropertyChanged(nameof(ComparisonUnitLabel));
+        OnPropertyChanged(nameof(CustomComparisonUnitSuffix));
+        OnPropertyChanged(nameof(CustomComparisonSizingText));
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    private void ApplyOptimalSizing()
+    {
+        _syncingStreetBet = true;
+        SetActiveStreetBetBb(_optimalBetBb);
+        _syncingStreetBet = false;
+        RefreshCascadeAndActiveBetInput();
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    public string PotBbText
+    {
+        get => _potBbText;
+        set
+        {
+            if (SetProperty(ref _potBbText, value))
+            {
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string EffectiveStackBbText
+    {
+        get => _effectiveStackBbText;
+        set
+        {
+            if (SetProperty(ref _effectiveStackBbText, value))
+            {
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string BetBbText
+    {
+        get => _betBbText;
+        set
+        {
+            if (SetProperty(ref _betBbText, value))
+            {
+                double val = ParseBbInput(value, 0.0);
+                if (!_syncingStreetBet)
+                {
+                    _syncingStreetBet = true;
+                    SetActiveStreetBetBb(val);
+                    _syncingStreetBet = false;
+                    RefreshCascadeAndActiveBetInput();
+                }
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public double EqrPercent
+    {
+        get => _eqrPercent;
+        set
+        {
+            double clamped = Math.Clamp(Math.Round(value, 0), 50.0, 150.0);
+            if (SetProperty(ref _eqrPercent, clamped))
+            {
+                OnPropertyChanged(nameof(EqrPercentText));
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string EqrPercentText => $"{EqrPercent:0} %";
+
+    public bool EvHeroUsesExactCards { get => _evHeroUsesExactCards; private set => SetProperty(ref _evHeroUsesExactCards, value); }
+    public bool EvHasActiveVillainFilters { get => _evHasActiveVillainFilters; private set => SetProperty(ref _evHasActiveVillainFilters, value); }
+    public string EvHeroSummaryText { get => _evHeroSummaryText; private set => SetProperty(ref _evHeroSummaryText, value); }
+    public string EvFoldPercentText { get => _evFoldPercentText; private set => SetProperty(ref _evFoldPercentText, value); }
+    public string EvCallPercentText { get => _evCallPercentText; private set => SetProperty(ref _evCallPercentText, value); }
+    public string EvRawEquityText { get => _evRawEquityText; private set => SetProperty(ref _evRawEquityText, value); }
+    public string EvRealizedEquityText { get => _evRealizedEquityText; private set => SetProperty(ref _evRealizedEquityText, value); }
+    public string EvRequiredEquityText { get => _evRequiredEquityText; private set => SetProperty(ref _evRequiredEquityText, value); }
+    public string EvCallValueText { get => _evCallValueText; private set => SetProperty(ref _evCallValueText, value); }
+    public string EvBetValueText { get => _evBetValueText; private set => SetProperty(ref _evBetValueText, value); }
+    public string EvPaidByBetterText { get => _evPaidByBetterText; private set => SetProperty(ref _evPaidByBetterText, value); }
+    public string OptimalSizingSummaryText { get => _optimalSizingSummaryText; private set => SetProperty(ref _optimalSizingSummaryText, value); }
+    public string EvCallVerdictText { get => _evCallVerdictText; private set => SetProperty(ref _evCallVerdictText, value); }
+    public bool IsCallProfitable { get => _isCallProfitable; private set => SetProperty(ref _isCallProfitable, value); }
+    public bool IsBetProfitable { get => _isBetProfitable; private set => SetProperty(ref _isBetProfitable, value); }
+    public bool HasValueCutWarning { get => _hasValueCutWarning; private set => SetProperty(ref _hasValueCutWarning, value); }
+    public string ValueCutWarningText { get => _valueCutWarningText; private set => SetProperty(ref _valueCutWarningText, value); }
+    public string BestLineRecommendationText { get => _bestLineRecommendationText; private set => SetProperty(ref _bestLineRecommendationText, value); }
+
+    public bool IsPresetStandard => string.Equals(_activeVillainReadPreset, "Standard", StringComparison.Ordinal);
+    public bool IsPresetTight => string.Equals(_activeVillainReadPreset, "Tight", StringComparison.Ordinal);
+    public bool IsPresetStation => string.Equals(_activeVillainReadPreset, "CallingStation", StringComparison.Ordinal);
+
+    public string CustomComparisonUnitSuffix => ComparisonUnitLabel;
+    public string CustomComparisonFoldText { get => _customComparisonFoldText; private set => SetProperty(ref _customComparisonFoldText, value); }
+    public string CustomComparisonCallText { get => _customComparisonCallText; private set => SetProperty(ref _customComparisonCallText, value); }
+    public string CustomComparisonEqVsCallText { get => _customComparisonEqVsCallText; private set => SetProperty(ref _customComparisonEqVsCallText, value); }
+    public string CustomComparisonPaidBetterText { get => _customComparisonPaidBetterText; private set => SetProperty(ref _customComparisonPaidBetterText, value); }
+    public string CustomComparisonEvText { get => _customComparisonEvText; private set => SetProperty(ref _customComparisonEvText, value); }
+    public bool CustomComparisonIsBestLine { get => _customComparisonIsBestLine; private set => SetProperty(ref _customComparisonIsBestLine, value); }
+
+    public string CustomComparisonSizingText
+    {
+        get => _customComparisonSizingText;
+        set
+        {
+            if (SetProperty(ref _customComparisonSizingText, value))
+            {
+                UpdateCustomComparisonLine();
+            }
+        }
+    }
+
+    public IReadOnlyList<Card> EvHeroCards => _evHeroCards;
+
+    public void SetEvHeroHand(IReadOnlyList<Card> cards)
+    {
+        var two = cards.Take(2).ToArray();
+        MyCardsText = string.Join(" ", two.Select(c => c.ToString()));
+    }
+
+    private void ClearEvHeroHand()
+    {
+        MyCardsText = string.Empty;
+    }
+
+    private void ApplyQuickSizing(string? pctText)
+    {
+        if (!double.TryParse(pctText, NumberStyles.Float, CultureInfo.InvariantCulture, out double pct))
+        {
+            return;
+        }
+
+        var active = GetActiveStreetState();
+        double bet = active.PotBb * (pct / 100.0);
+        if (active.EffectiveStackBb > 0.0)
+        {
+            bet = Math.Min(bet, active.EffectiveStackBb);
+        }
+
+        _syncingStreetBet = true;
+        SetActiveStreetBetBb(bet);
+        _syncingStreetBet = false;
+        RefreshCascadeAndActiveBetInput();
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    public bool IsHeroFirstToAct => _heroPositionMode == HeroPositionMode.FirstToAct;
+    public bool IsAfterVillain => _heroPositionMode == HeroPositionMode.AfterVillain;
+
+    public bool HasRaiseActionInTable
+    {
+        get => _hasRaiseActionInTable;
+        private set => SetProperty(ref _hasRaiseActionInTable, value);
+    }
+
+    public string EvRaiseResponseSummaryText
+    {
+        get => _evRaiseResponseSummaryText;
+        private set => SetProperty(ref _evRaiseResponseSummaryText, value);
+    }
+
+    public string FacingVillainSummaryText
+    {
+        get => _facingVillainSummaryText;
+        private set => SetProperty(ref _facingVillainSummaryText, value);
+    }
+
+    public string VillainRaiseMultiplierText
+    {
+        get => _villainRaiseMultiplierText;
+        set
+        {
+            if (SetProperty(ref _villainRaiseMultiplierText, value))
+            {
+                RecomputeEvSummaryFromCachedEquity();
+            }
+        }
+    }
+
+    public string EvHeroLeftMetricTitle => IsHeroFirstToAct ? "% FOLD / % CALL" : "% CHECK / % BET VILAIN";
+    public string EvBetRightMetricTitle => IsHeroFirstToAct ? "EV BET · SEMI-BLUFF" : "MEILLEURE DÉCISION";
+    public string ComparisonSectionTitle => IsHeroFirstToAct ? "Comparaison des sizings" : "Décisions face à Vilain";
+
+    private void SetHeroPosition(string? modeParam)
+    {
+        var next = Enum.TryParse<HeroPositionMode>(modeParam, out var parsed)
+            ? parsed
+            : HeroPositionMode.FirstToAct;
+        if (_heroPositionMode == next) return;
+        _heroPositionMode = next;
+        OnPropertyChanged(nameof(IsHeroFirstToAct));
+        OnPropertyChanged(nameof(IsAfterVillain));
+        OnPropertyChanged(nameof(EvHeroLeftMetricTitle));
+        OnPropertyChanged(nameof(EvBetRightMetricTitle));
+        OnPropertyChanged(nameof(ComparisonSectionTitle));
+        foreach (var r in VillainGroupRows)
+        {
+            r.SetPositionMode(IsAfterVillain);
+        }
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    private void RebuildAvailableVillainProfiles()
+    {
+        Brush[] palette =
+        [
+            CreateFrozenBrush(0x25, 0x63, 0xEB), // Standard: Blue
+            CreateFrozenBrush(0xDC, 0x26, 0x26), // Tight: Red
+            CreateFrozenBrush(0x05, 0x96, 0x69), // Station: Green
+            CreateFrozenBrush(0x7C, 0x3A, 0xED), // Custom1: Purple
+            CreateFrozenBrush(0x08, 0x91, 0xB2)  // Custom2: Cyan
+        ];
+
+        AvailableVillainProfiles.Clear();
+        int idx = 0;
+        foreach (var profile in _villainProfiles)
+        {
+            if (!profile.IsEnabled)
+            {
+                idx++;
+                continue;
+            }
+
+            var chip = new VillainProfilePresetChipViewModel(
+                profile.Id,
+                profile.Name,
+                palette[idx % palette.Length],
+                string.Equals(profile.Id, _activeVillainReadPreset, StringComparison.OrdinalIgnoreCase),
+                () => ApplyVillainReadPreset(profile.Id));
+            AvailableVillainProfiles.Add(chip);
+            idx++;
+        }
+
+        if (!AvailableVillainProfiles.Any(c => c.IsActive) && AvailableVillainProfiles.Count > 0)
+        {
+            _activeVillainReadPreset = AvailableVillainProfiles[0].Id;
+            AvailableVillainProfiles[0].IsActive = true;
+        }
+    }
+
+    private void ApplyVillainReadPreset(string? preset)
+    {
+        if (string.IsNullOrWhiteSpace(preset)) return;
+
+        var profile = _villainProfiles.FirstOrDefault(p =>
+            string.Equals(p.Id, preset, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.Name, preset, StringComparison.OrdinalIgnoreCase));
+        if (profile is null) return;
+
+        _activeVillainReadPreset = profile.Id;
+        foreach (var chip in AvailableVillainProfiles)
+        {
+            chip.IsActive = string.Equals(chip.Id, profile.Id, StringComparison.OrdinalIgnoreCase);
+        }
+        OnPropertyChanged(nameof(IsPresetStandard));
+        OnPropertyChanged(nameof(IsPresetTight));
+        OnPropertyChanged(nameof(IsPresetStation));
+
+        foreach (var row in VillainGroupRows)
+        {
+            double threshold = profile.GetThresholdForBucket(row.Bucket, row.IsUnassignedGroup);
+            row.ApplyPresetThreshold(VillainActionReaction.AutoThreshold, threshold, VillainThresholdUnit.PercentPot);
+            _groupDecisionOverrides[row.GroupId] = new VillainRowSavedState(
+                VillainActionReaction.AutoThreshold,
+                threshold,
+                VillainThresholdUnit.PercentPot,
+                row.VillainBetsFirst,
+                row.VillainBetValue,
+                row.VillainBetUnit);
+        }
+
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    private void OnVillainRowDecisionChanged(VillainGroupDecisionRowViewModel row)
+    {
+        _groupDecisionOverrides[row.GroupId] = new VillainRowSavedState(
+            row.ManualReaction,
+            row.ThresholdValue,
+            row.ThresholdUnit,
+            row.VillainBetsFirst,
+            row.VillainBetValue,
+            row.VillainBetUnit);
+        RecomputeEvSummaryFromCachedEquity();
+    }
+
+    private void RebuildVillainGroupRows(StreetPipelineSnapshot? snap, Card[] boardCards)
+    {
+        VillainGroupRows.Clear();
+        if (snap is null || snap.InputRange.IsEmpty)
+        {
+            return;
+        }
+
+        var allCats = snap.MadeHands.Concat(snap.Draws).ToList();
+        double totalWeight = snap.InputRange.TotalWeight;
+        var filterResult = snap.FilterResult;
+
+        if (filterResult is { HasActiveFilters: true })
+        {
+            for (int f = 0; f < 5; f++)
+            {
+                var mem = _streetFilters[SelectedFilterStreet][f];
+                var eval = filterResult.Filters[f];
+                if (!mem.HasAny && eval.AssignedComboCount == 0)
+                {
+                    continue;
+                }
+
+                var bucket = HandStrengthClassifier.InferDominantBucket(eval.AssignedRange, allCats, mem.SelectedCategories, boardCards);
+                double rowWeight = eval.AssignedWeight > 0.0 ? eval.AssignedWeight : ColorFilters[f].WeightedCombos;
+                double freqPct = totalWeight > 0.0 ? PercentageFormatter.ClampPercent(rowWeight / totalWeight * 100.0) : ColorFilters[f].Percentage;
+
+                AddVillainRow(
+                    groupId: $"Filter_{f}",
+                    name: ColorFilters[f].DisplayLabel,
+                    bucket: bucket,
+                    colorBrush: ColorFilters[f].Brush,
+                    weight: rowWeight,
+                    freqPct: freqPct,
+                    comboCount: eval.AssignedComboCount > 0 ? eval.AssignedComboCount : ColorFilters[f].ComboCount,
+                    range: eval.AssignedRange,
+                    isUnassigned: false);
+            }
+
+            if (filterResult.UnassignedRange.TotalWeight > 0.001 || _lastUnassignedPercentage > 0.05)
+            {
+                double restW = filterResult.UnassignedRange.TotalWeight > 0.0
+                    ? filterResult.UnassignedRange.TotalWeight
+                    : (_lastUnassignedPercentage / 100.0 * totalWeight);
+                double restPct = totalWeight > 0.0 ? PercentageFormatter.ClampPercent(restW / totalWeight * 100.0) : _lastUnassignedPercentage;
+                AddVillainRow(
+                    groupId: "Unassigned",
+                    name: "Reste non filtré",
+                    bucket: HandStrengthBucket.Trash,
+                    colorBrush: GrayPieBrush,
+                    weight: restW,
+                    freqPct: restPct,
+                    comboCount: filterResult.UnassignedRange.Count,
+                    range: filterResult.UnassignedRange,
+                    isUnassigned: true);
+            }
+        }
+        else if (snap.MadeHands.Any(m => m.MatchingCombos.Count > 0))
+        {
+            var bucketMap = HandStrengthClassifier.BuildComboBucketMap(snap.InputRange, allCats, boardCards);
+            var perBucketCombos = new List<WeightedCombo>[6];
+            for (int i = 0; i < 6; i++) perBucketCombos[i] = [];
+
+            foreach (var wc in snap.InputRange.CombosSpan)
+            {
+                var b = bucketMap.TryGetValue(wc.Combo.Id, out var val) ? val : HandStrengthBucket.Trash;
+                perBucketCombos[(int)b].Add(wc);
+            }
+
+            Brush[] bucketBrushes =
+            [
+                ColorFilters[3].Brush, // Nuts (Violet)
+                ColorFilters[0].Brush, // Strong (Blue)
+                ColorFilters[1].Brush, // Medium (Green)
+                ColorFilters[2].Brush, // Bluff Catch (Amber)
+                CreateFrozenBrush(0x08, 0x91, 0xB2), // Draw (Cyan)
+                GrayPieBrush           // Trash (Gray)
+            ];
+
+            for (int b = 0; b < 6; b++)
+            {
+                if (perBucketCombos[b].Count == 0) continue;
+                var bucket = (HandStrengthBucket)b;
+                var r = HandRange.FromCombos(perBucketCombos[b]);
+                double pct = totalWeight > 0.0 ? PercentageFormatter.ClampPercent(r.TotalWeight / totalWeight * 100.0) : 0.0;
+                AddVillainRow(
+                    groupId: $"Bucket_{bucket}",
+                    name: HandStrengthClassifier.GetBucketLabel(bucket),
+                    bucket: bucket,
+                    colorBrush: bucketBrushes[b],
+                    weight: r.TotalWeight,
+                    freqPct: pct,
+                    comboCount: r.Count,
+                    range: r,
+                    isUnassigned: bucket == HandStrengthBucket.Trash);
+            }
+        }
+        else
+        {
+            AddVillainRow(
+                groupId: "FullRange",
+                name: "Range active complète",
+                bucket: HandStrengthBucket.MediumHand,
+                colorBrush: ColorFilters[0].Brush,
+                weight: totalWeight,
+                freqPct: 100.0,
+                comboCount: snap.InputRange.Count,
+                range: snap.InputRange,
+                isUnassigned: false);
+        }
+    }
+
+    private void AddVillainRow(
+        string groupId,
+        string name,
+        HandStrengthBucket bucket,
+        Brush colorBrush,
+        double weight,
+        double freqPct,
+        int comboCount,
+        HandRange range,
+        bool isUnassigned)
+    {
+        var activeProfile = _villainProfiles.FirstOrDefault(p =>
+            string.Equals(p.Id, _activeVillainReadPreset, StringComparison.OrdinalIgnoreCase));
+        double defaultThreshold = activeProfile is not null
+            ? activeProfile.GetThresholdForBucket(bucket, isUnassigned)
+            : (isUnassigned ? 20.0 : HandStrengthClassifier.GetDefaultFoldThresholdPercentPot(bucket));
+        bool defaultVillainBetsFirst = bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand or HandStrengthBucket.Draw;
+
+        var saved = _groupDecisionOverrides.TryGetValue(groupId, out var existing)
+            ? existing
+            : new VillainRowSavedState(
+                VillainActionReaction.AutoThreshold,
+                defaultThreshold,
+                VillainThresholdUnit.PercentPot,
+                defaultVillainBetsFirst,
+                50.0,
+                VillainThresholdUnit.PercentPot);
+
+        double cachedEq = _groupRawEquities.TryGetValue(groupId, out double eq) ? eq : 50.0;
+        double cachedPaidBetter = _groupPaidByBetterShares.TryGetValue(groupId, out double pbb) ? pbb : 0.0;
+        var row = new VillainGroupDecisionRowViewModel(
+            groupId,
+            name,
+            bucket,
+            colorBrush,
+            weight,
+            freqPct,
+            comboCount,
+            range,
+            isUnassigned,
+            saved.Reaction,
+            saved.Threshold,
+            saved.Unit,
+            saved.VillainBetsFirst,
+            saved.VillainBetValue,
+            saved.VillainBetUnit,
+            IsAfterVillain,
+            cachedEq,
+            cachedPaidBetter,
+            () => GetActiveStreetState().PotBb,
+            () => BigBlindChips,
+            OnVillainRowDecisionChanged);
+        VillainGroupRows.Add(row);
+    }
+
+    private void ScheduleActiveRangeEquityUpdate()
+    {
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        HandRange activeRange = snap?.InputRange ?? _filteredRange;
+        var boardCards = ParseBoardSafe();
+        var deadCards = ParseDeadSafe();
+
+        _activeRangeEqCts?.Cancel();
+        _activeRangeEqCts?.Dispose();
+        _activeRangeEqCts = new CancellationTokenSource();
+        var token = _activeRangeEqCts.Token;
+
+        if (activeRange.IsEmpty || CardMask.FromCards(boardCards).Overlaps(CardMask.FromCards(deadCards)))
+        {
+            HasActiveRangeEquity = false;
+            ActiveRangeEquityText = "—";
+            ActiveRangeWinTieText = "Win — · Tie —";
+            ActiveRangeEquityHeaderText = "Équité de la range active";
+            return;
+        }
+
+        bool hasExactHero = deadCards.Length == 2;
+        HandRange oppRange = hasExactHero
+            ? HandRange.FromCombos([new WeightedCombo(new Combo(deadCards[0], deadCards[1]), 1.0)])
+            : HandRange.All.ApplyCardRemoval(CardMask.FromCards(boardCards) | CardMask.FromCards(deadCards));
+        Card[] calcDead = hasExactHero ? [] : deadCards;
+
+        string stLabel = boardCards.Length < 3
+            ? "Préflop / Flop"
+            : (SelectedFilterStreet switch { 0 => "Flop", 1 => "Turn", _ => "River" });
+        ActiveRangeEquityHeaderText = hasExactHero
+            ? $"Équité {stLabel} vs Mes cartes ({deadCards[0]}{deadCards[1]})"
+            : $"Équité {stLabel} vs Random · bloqueurs inclus";
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(35, token);
+                var opts = new EquityOptions
+                {
+                    ExactRunoutThreshold = 150_000,
+                    MonteCarloSamples = boardCards.Length < 3 && activeRange.Count > 30 ? 25_000 : 60_000,
+                    UseParallel = true
+                };
+
+                var res = EquityCalculator.Calculate([activeRange, oppRange], boardCards, calcDead, opts, token);
+                var p0 = res.Players[0];
+                string eqStr = PercentageFormatter.Format(PercentageFormatter.ClampPercent(p0.Equity * 100.0));
+                string winStr = PercentageFormatter.Format(PercentageFormatter.ClampPercent(p0.WinRate * 100.0));
+                string tieStr = PercentageFormatter.Format(PercentageFormatter.ClampPercent(p0.TieRate * 100.0));
+
+                if (token.IsCancellationRequested) return;
+                Application.Current?.Dispatcher.Invoke(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    HasActiveRangeEquity = true;
+                    ActiveRangeEquityText = eqStr;
+                    ActiveRangeWinTieText = $"Win {winStr} · Tie {tieStr}";
+                });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch
+            {
+            }
+        }, token);
+    }
+
+    private void ScheduleEvEquityAndSummaryUpdate()
+    {
+        var snap = _streetSnapshots[SelectedFilterStreet];
+        var filterResult = snap?.FilterResult;
+        var boardCards = ParseBoardSafe();
+        var deadCards = ParseDeadSafe();
+
+        bool hasFilters = filterResult is { HasActiveFilters: true };
+        EvHasActiveVillainFilters = hasFilters;
+
+        RebuildVillainGroupRows(snap, boardCards);
+
+        HandRange heroRange = _evHeroCards.Length == 2
+            ? HandRange.FromCombos([new WeightedCombo(new Combo(_evHeroCards[0], _evHeroCards[1]), 1.0)])
+            : _filteredRange;
+
+        int totalVillainCombos = VillainGroupRows.Sum(r => r.ComboCount);
+        EvHeroSummaryText = _evHeroCards.Length == 2
+            ? $"Hero : {_evHeroCards[0]} {_evHeroCards[1]} · vs {totalVillainCombos:N0} c."
+            : $"Hero : Range/Main active · vs {totalVillainCombos:N0} c.";
+
+        RecomputeEvSummaryFromCachedEquity();
+
+        _evCalcCts?.Cancel();
+        _evCalcCts?.Dispose();
+        _evCalcCts = new CancellationTokenSource();
+        var token = _evCalcCts.Token;
+
+        if (heroRange.IsEmpty || VillainGroupRows.Count == 0 || CardMask.FromCards(boardCards).Overlaps(CardMask.FromCards(deadCards)))
+        {
+            return;
+        }
+
+        var rowWork = VillainGroupRows
+            .Select(r => (r.GroupId, r.GroupRange))
+            .Where(x => !x.GroupRange.IsEmpty)
+            .ToList();
+
+        if (rowWork.Count == 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(35, token);
+                var computed = new Dictionary<string, (double Eq, double PaidBetter)>(StringComparer.Ordinal);
+                var opts = new EquityOptions
+                {
+                    ExactRunoutThreshold = 1_000_000,
+                    MonteCarloSamples = 100_000,
+                    UseParallel = true
+                };
+
+                Card[] calcDead = deadCards.Length == 2 ? [] : deadCards;
+
+                foreach (var (groupId, groupRange) in rowWork)
+                {
+                    token.ThrowIfCancellationRequested();
+                    double paidShare = EvCalculator.ComputePaidByBetterShare(heroRange, groupRange, boardCards);
+
+                    if (heroRange.Count == 1 && groupRange.Count == 1 &&
+                        heroRange.CombosSpan[0].Combo.Id == groupRange.CombosSpan[0].Combo.Id)
+                    {
+                        computed[groupId] = (50.0, 0.0);
+                        continue;
+                    }
+
+                    try
+                    {
+                        var res = EquityCalculator.Calculate([heroRange, groupRange], boardCards, calcDead, opts, token);
+                        double eq = PercentageFormatter.ClampPercent(res.Players[0].Equity * 100.0);
+                        computed[groupId] = (eq, paidShare);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch
+                    {
+                        computed[groupId] = (50.0, paidShare);
+                    }
+                }
+
+                if (token.IsCancellationRequested) return;
+                Application.Current?.Dispatcher.Invoke(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    foreach (var row in VillainGroupRows)
+                    {
+                        if (computed.TryGetValue(row.GroupId, out var stats))
+                        {
+                            _groupRawEquities[row.GroupId] = stats.Eq;
+                            _groupPaidByBetterShares[row.GroupId] = stats.PaidBetter;
+                            row.SetHeroRawStats(stats.Eq, stats.PaidBetter);
+                        }
+                    }
+
+                    RecomputeEvSummaryFromCachedEquity();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, token);
+    }
+
+    private void RecomputeEvSummaryFromCachedEquity()
+    {
+        var active = GetActiveStreetState();
+        double pot = active.PotBb;
+        double stack = active.EffectiveStackBb;
+        double bet = active.CommittedBetBb;
+        double effectiveEqr = IsEqrFeatureVisible ? EqrPercent : 100.0;
+        double raiseMult = Math.Max(1.0, ParseBbInput(_villainRaiseMultiplierText, 3.0));
+
+        if (VillainGroupRows.Count == 0)
+        {
+            _cachedRetainedPercent = 100.0;
+            _cachedRawEquityPercent = 50.0;
+            HasValueCutWarning = false;
+            ValueCutWarningText = string.Empty;
+            HasRaiseActionInTable = false;
+            EvRaiseResponseSummaryText = string.Empty;
+            FacingVillainSummaryText = string.Empty;
+            BestLineRecommendationText = string.Empty;
+            OptimalSizingSummaryText = string.Empty;
+            _optimalBetBb = 0.0;
+            _lastFacingVillainBetBb = 0.0;
+            _lastComparisonInputs = [];
+            _lastComparisonMaxEvBb = double.NegativeInfinity;
+            LineComparisons.Clear();
+
+            var fallbackEv = EvCalculator.Compute(pot, stack, bet, 100.0, 50.0, effectiveEqr, 0.0, 0.0, 0.0, raiseMult);
+            ApplyEvSummaryOutputs(fallbackEv);
+            UpdateCustomComparisonLine();
+            return;
+        }
+
+        var inputs = new List<VillainGroupEvInput>(VillainGroupRows.Count);
+        foreach (var row in VillainGroupRows)
+        {
+            row.UpdateEffectiveReaction(pot, bet);
+            double w = Math.Max(0.0, row.WeightInInput);
+            double vBetBb = row.VillainBetUnit switch
+            {
+                VillainThresholdUnit.PercentPot => pot * (row.VillainBetValue / 100.0),
+                VillainThresholdUnit.Chips => EvCalculator.ChipsToBb(row.VillainBetValue, BigBlindChips),
+                _ => row.VillainBetValue
+            };
+
+            inputs.Add(new VillainGroupEvInput(
+                row.GroupName,
+                row.Bucket,
+                w,
+                row.HeroRawEquityPercent,
+                row.ManualReaction,
+                row.ThresholdValue,
+                row.ThresholdUnit,
+                row.PaidByBetterShare,
+                row.VillainBetsFirst,
+                vBetBb,
+                BigBlindChips));
+        }
+
+        _lastComparisonInputs = inputs;
+
+        if (IsAfterVillain)
+        {
+            HasRaiseActionInTable = false;
+            EvRaiseResponseSummaryText = string.Empty;
+
+            var facing = EvCalculator.AnalyzeFacingVillainAction(pot, stack, effectiveEqr, inputs, out var lines);
+            _lastFacingVillainBetBb = facing.AverageVillainBetBb;
+            _optimalBetBb = facing.BestReRaiseBb;
+            _cachedRetainedPercent = facing.VillainBetFrequencyPercent;
+            _cachedRawEquityPercent = facing.HeroRawEquityVsBetPercent;
+
+            EvFoldPercentText = PercentageFormatter.Format(facing.VillainCheckFrequencyPercent);
+            EvCallPercentText = PercentageFormatter.Format(facing.VillainBetFrequencyPercent);
+            EvRawEquityText = PercentageFormatter.Format(facing.HeroRawEquityVsBetPercent);
+            EvRealizedEquityText = PercentageFormatter.Format(facing.HeroRealizedEquityVsBetPercent);
+            EvRequiredEquityText = PercentageFormatter.Format(facing.RequiredCallEquityPercent);
+            EvPaidByBetterText = PercentageFormatter.Format(facing.PaidByBetterVsBetPercent);
+
+            IsCallProfitable = facing.IsCallProfitable;
+            IsBetProfitable = Math.Max(0.0, Math.Max(facing.CallEvBb, facing.BestReRaiseEvBb)) > 0.0;
+            EvCallVerdictText = facing.VillainBetFrequencyPercent <= 0.0
+                ? "Vilain check · 100 %"
+                : (facing.IsCallProfitable ? "Call rentable" : "Call perdant");
+            EvCallValueText = FormatSignedBb(facing.CallEvBb);
+            double bestEv = Math.Max(0.0, Math.Max(facing.CallEvBb, facing.BestReRaiseEvBb));
+            EvBetValueText = $"{facing.BestDecisionLabel} · {FormatSignedBbOrChips(bestEv)}";
+
+            double vBetChips = EvCalculator.BbToChips(facing.AverageVillainBetBb, BigBlindChips);
+            FacingVillainSummaryText = facing.VillainBetFrequencyPercent <= 0.0
+                ? $"Vilain check 100 % · Éq. Hero {PercentageFormatter.Format(facing.HeroRealizedEquityVsBetPercent)} → {facing.BestDecisionLabel}"
+                : $"Vilain mise {PercentageFormatter.Format(facing.VillainBetFrequencyPercent)} · {facing.AverageVillainBetBb:0.##} bb · {vBetChips:0.##} j. · Éq. vs Bet {PercentageFormatter.Format(facing.HeroRealizedEquityVsBetPercent)} (Req. {PercentageFormatter.Format(facing.RequiredCallEquityPercent)})";
+
+            if (facing.VillainBetFrequencyPercent > 0.0 && facing.PaidByBetterVsBetPercent >= 50.0 && facing.HeroRealizedEquityVsBetPercent < 50.0)
+            {
+                HasValueCutWarning = true;
+                ValueCutWarningText = $"Attention face à la mise Vilain · {PercentageFormatter.Format(facing.PaidByBetterVsBetPercent)} payé par mieux · Éq. Hero : {PercentageFormatter.Format(facing.HeroRealizedEquityVsBetPercent)}.";
+            }
+            else
+            {
+                HasValueCutWarning = false;
+                ValueCutWarningText = string.Empty;
+            }
+
+            OptimalSizingSummaryText = $"Décision Max EV · {facing.BestDecisionLabel} · {FormatSignedBbOrChips(bestEv)}";
+            LineComparisons.Clear();
+            BettingLineEvaluation? best = null;
+            foreach (var l in lines)
+            {
+                LineComparisons.Add(new BettingLineViewModel(l, _comparisonUnit, pot, BigBlindChips));
+                if (l.IsBestLine) best = l;
+            }
+
+            _lastComparisonMaxEvBb = best?.EvBb ?? double.NegativeInfinity;
+            UpdateCustomComparisonLine();
+            BestLineRecommendationText = best is not null
+                ? $"Optimal : {facing.BestDecisionLabel} · {FormatSignedBbOrChips(best.EvBb)}"
+                : string.Empty;
+            return;
+        }
+
+        // FirstToAct (OOP) mode: Fold + Call + Raise (configurable 3x multiplier)
+        FacingVillainSummaryText = string.Empty;
+        _lastFacingVillainBetBb = 0.0;
+
+        double totalW = 0.0;
+        double callW = 0.0;
+        double foldW = 0.0;
+        double raiseW = 0.0;
+        double callEqWeighted = 0.0;
+        double raiseEqWeighted = 0.0;
+        double strongNutsContinueW = 0.0;
+        double paidBetterContinueW = 0.0;
+        bool hasExplicitPaid = false;
+
+        foreach (var row in VillainGroupRows)
+        {
+            double w = Math.Max(0.0, row.WeightInInput);
+            totalW += w;
+
+            if (row.EffectiveReaction == VillainActionReaction.Fold)
+            {
+                foldW += w;
+            }
+            else if (row.EffectiveReaction == VillainActionReaction.Raise)
+            {
+                raiseW += w;
+                raiseEqWeighted += w * row.HeroRawEquityPercent;
+                if (row.PaidByBetterShare > 0.0) hasExplicitPaid = true;
+                paidBetterContinueW += w * row.PaidByBetterShare;
+                if (row.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
+                {
+                    strongNutsContinueW += w;
+                }
+            }
+            else
+            {
+                callW += w;
+                callEqWeighted += w * row.HeroRawEquityPercent;
+                if (row.PaidByBetterShare > 0.0) hasExplicitPaid = true;
+                paidBetterContinueW += w * row.PaidByBetterShare;
+                if (row.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
+                {
+                    strongNutsContinueW += w;
+                }
+            }
+        }
+
+        double continueW = callW + raiseW;
+        double continuePct = totalW > 0.0 ? PercentageFormatter.ClampPercent(continueW / totalW * 100.0) : 100.0;
+        double raisePct = totalW > 0.0 ? PercentageFormatter.ClampPercent(raiseW / totalW * 100.0) : 0.0;
+        double rawEqVsCall = callW > 0.0
+            ? PercentageFormatter.ClampPercent(callEqWeighted / callW)
+            : (raiseW > 0.0 ? PercentageFormatter.ClampPercent(raiseEqWeighted / raiseW) : 0.0);
+        double rawEqVsRaise = raiseW > 0.0 ? PercentageFormatter.ClampPercent(raiseEqWeighted / raiseW) : 0.0;
+        double paidBetterPct = continueW > 0.0
+            ? PercentageFormatter.ClampPercent((hasExplicitPaid ? paidBetterContinueW : strongNutsContinueW) / continueW * 100.0)
+            : 0.0;
+
+        _cachedRetainedPercent = continuePct;
+        _cachedRawEquityPercent = rawEqVsCall;
+
+        var ev = EvCalculator.Compute(pot, stack, bet, continuePct, rawEqVsCall, effectiveEqr, paidBetterPct, raisePct, rawEqVsRaise, raiseMult);
+        ApplyEvSummaryOutputs(ev);
+
+        if (raisePct > 0.0 && bet > 0.0)
+        {
+            HasRaiseActionInTable = true;
+            string raiseAdvice = ev.ShouldCallVillainRaise
+                ? $"Call (+{ev.CallRaiseEvBb:0.00} bb)"
+                : $"Fold ({-bet:0.00} bb)";
+            EvRaiseResponseSummaryText = $"Face au Raise ×{raiseMult:0.#} ({ev.VillainRaiseTotalBb:0.##} bb) · Éq. {PercentageFormatter.Format(ev.RealizedEquityVsRaisePercent)} vs Cote {PercentageFormatter.Format(ev.RequiredRaiseCallEquityPercent)} → {raiseAdvice}";
+        }
+        else
+        {
+            HasRaiseActionInTable = false;
+            EvRaiseResponseSummaryText = string.Empty;
+        }
+
+        double strongShareInContinuePct = continueW > 0.0 ? PercentageFormatter.ClampPercent(strongNutsContinueW / continueW * 100.0) : 0.0;
+        if (continueW > 0.0 && ((paidBetterPct >= 50.0 && ev.RealizedEquityPercent < 50.0) || (strongShareInContinuePct >= 50.0 && ev.RealizedEquityPercent < 45.0)))
+        {
+            HasValueCutWarning = true;
+            ValueCutWarningText = $"Alerte Value Cut · {PercentageFormatter.Format(paidBetterPct)} payé par mieux · Éq. Hero vs Call : {PercentageFormatter.Format(ev.RealizedEquityPercent)}.";
+        }
+        else
+        {
+            HasValueCutWarning = false;
+            ValueCutWarningText = string.Empty;
+        }
+
+        var optimal = EvCalculator.OptimizeMaxEvSizing(pot, stack, effectiveEqr, inputs, raiseMult);
+        _optimalBetBb = optimal.OptimalBetBb;
+        OptimalSizingSummaryText = optimal.OptimalBetBb <= 0.0
+            ? $"Value Max · Check · {FormatSignedBbOrChips(optimal.MaxEvBb)}"
+            : $"Value Max · {optimal.OptimalSizingPercentPot:0.#} % · {optimal.OptimalBetBb:0.##} bb · {EvCalculator.BbToChips(optimal.OptimalBetBb, BigBlindChips):0.##} j. · {FormatSignedBbOrChips(optimal.MaxEvBb)}";
+
+        var lines2 = EvCalculator.CompareLines(pot, stack, effectiveEqr, inputs, customBetBb: null, villainRaiseMultiplier: raiseMult);
+        LineComparisons.Clear();
+        BettingLineEvaluation? best2 = null;
+        foreach (var l in lines2)
+        {
+            LineComparisons.Add(new BettingLineViewModel(l, _comparisonUnit, pot, BigBlindChips));
+            if (l.IsBestLine) best2 = l;
+        }
+
+        _lastComparisonMaxEvBb = best2?.EvBb ?? double.NegativeInfinity;
+        UpdateCustomComparisonLine();
+
+        BestLineRecommendationText = best2 is not null
+            ? $"Meilleure line : {best2.LineLabel} · {FormatSignedBbOrChips(best2.EvBb)}"
+            : string.Empty;
+
+        SyncAutoFoldFiltersForStreetBet(bet);
+    }
+
+    private void SyncAutoFoldFiltersForStreetBet(double betBb)
+    {
+        if (_syncingAutoFoldFilters || !IsEvCalculatorOpen || !IsHeroFirstToAct || betBb <= 0.0 || !EvHasActiveVillainFilters)
+        {
+            return;
+        }
+
+        bool anyFilterChanged = false;
+        _syncingAutoFoldFilters = true;
+        try
+        {
+            foreach (var row in VillainGroupRows)
+            {
+                if (!row.GroupId.StartsWith("Filter_", StringComparison.Ordinal) ||
+                    !int.TryParse(row.GroupId.AsSpan(7), out int fIdx) ||
+                    fIdx < 0 || fIdx >= 5)
+                {
+                    continue;
+                }
+
+                bool shouldBlock = row.EffectiveReaction == VillainActionReaction.Fold;
+                bool targetEnabled = IsPassOutsideFilters ? shouldBlock : !shouldBlock;
+                var slot = _streetFilters[SelectedFilterStreet][fIdx];
+                if (slot.IsEnabled != targetEnabled)
+                {
+                    slot.IsEnabled = targetEnabled;
+                    ColorFilters[fIdx].SyncStreetConfig(targetEnabled, slot.WeightPercent);
+                    anyFilterChanged = true;
+                }
+            }
+
+            if (SelectedFilterStreet == 0 && _streetFilters[0].Any(s => s.HasAny && s.IsEnabled) && !_isFlopFilterAppliedToTurn)
+            {
+                _isFlopFilterAppliedToTurn = true;
+                OnPropertyChanged(nameof(IsCurrentStreetFilterApplied));
+                OnPropertyChanged(nameof(ApplyStreetFilterLabel));
+                anyFilterChanged = true;
+            }
+            else if (SelectedFilterStreet == 1 && _streetFilters[1].Any(s => s.HasAny && s.IsEnabled) && !_isTurnFilterAppliedToRiver)
+            {
+                _isTurnFilterAppliedToRiver = true;
+                OnPropertyChanged(nameof(IsCurrentStreetFilterApplied));
+                OnPropertyChanged(nameof(ApplyStreetFilterLabel));
+                anyFilterChanged = true;
+            }
+
+            if (anyFilterChanged)
+            {
+                EvaluateStreetFilter(SelectedFilterStreet);
+                Card[] board = ParseBoardSafe();
+                if (board.Length >= 4 && SelectedFilterStreet < 2)
+                {
+                    RunFullStreetPipeline(board, ParseDeadSafe(), SelectedFilterStreet + 1);
+                }
+
+                UpdateColorFilterStatsAndPie(_streetSnapshots[SelectedFilterStreet]?.FilterResult);
+                UpdateStreetTabLabels();
+            }
+        }
+        finally
+        {
+            _syncingAutoFoldFilters = false;
+        }
+    }
+
+    private void UpdateCustomComparisonLine()
+    {
+        var active = GetActiveStreetState();
+        double pot = active.PotBb;
+        double stack = active.EffectiveStackBb;
+        double effectiveEqr = IsEqrFeatureVisible ? EqrPercent : 100.0;
+        double raiseMult = Math.Max(1.0, ParseBbInput(_villainRaiseMultiplierText, 3.0));
+
+        double entered = ParseBbInput(_customComparisonSizingText, 0.0);
+        double customBetBb = _comparisonUnit switch
+        {
+            VillainThresholdUnit.PercentPot => pot * (entered / 100.0),
+            VillainThresholdUnit.Chips => EvCalculator.ChipsToBb(entered, BigBlindChips),
+            _ => entered
+        };
+
+        BettingLineEvaluation eval;
+        if (IsAfterVillain && _lastFacingVillainBetBb > 0.0)
+        {
+            var bettingGroups = _lastComparisonInputs.Where(g => g.VillainBetsFirst && g.WeightInInput > 0.0).ToList();
+            eval = EvCalculator.EvaluateHeroReRaise(pot, _lastFacingVillainBetBb, stack, effectiveEqr, bettingGroups, customBetBb, "Test");
+        }
+        else
+        {
+            eval = EvCalculator.EvaluateCustomSizing(pot, stack, effectiveEqr, _lastComparisonInputs, customBetBb, "Test", raiseMult);
+        }
+
+        CustomComparisonFoldText = PercentageFormatter.Format(eval.FoldPercent);
+        CustomComparisonCallText = PercentageFormatter.Format(eval.CallPercent);
+        CustomComparisonEqVsCallText = PercentageFormatter.Format(eval.HeroEquityVsCallPercent);
+        CustomComparisonPaidBetterText = PercentageFormatter.Format(eval.PaidByBetterPercent);
+        CustomComparisonEvText = FormatComparisonEv(eval.EvBb);
+        CustomComparisonIsBestLine = _lastComparisonInputs.Count > 0 && eval.EvBb >= _lastComparisonMaxEvBb - 1e-4;
+    }
+
+    private void ApplyEvSummaryOutputs(EvCalculationSummary ev)
+    {
+        EvFoldPercentText = PercentageFormatter.Format(ev.FoldPercent);
+        EvCallPercentText = PercentageFormatter.Format(ev.CallPercent);
+        EvRawEquityText = PercentageFormatter.Format(ev.RawEquityPercent);
+        EvRealizedEquityText = PercentageFormatter.Format(ev.RealizedEquityPercent);
+        EvRequiredEquityText = PercentageFormatter.Format(ev.RequiredCallEquityPercent);
+        EvPaidByBetterText = PercentageFormatter.Format(ev.PaidByBetterPercent);
+
+        IsCallProfitable = ev.IsCallProfitable;
+        IsBetProfitable = ev.BetEvBb >= 0.0;
+        EvCallVerdictText = ev.IsCallProfitable ? "Call rentable" : "Call perdant";
+        EvCallValueText = FormatSignedBbOrChips(ev.CallEvBb);
+        EvBetValueText = FormatSignedBbOrChips(ev.BetEvBb);
+    }
+
+    private static double ParseBbInput(string? text, double fallback)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return fallback;
+        string normalized = text.Trim().Replace(',', '.');
+        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double val) && val >= 0.0
+            ? val
+            : fallback;
+    }
+
+    private string FormatSignedBbOrChips(double bb)
+    {
+        double chips = EvCalculator.BbToChips(bb, BigBlindChips);
+        string bbStr = FormatSignedBb(bb);
+        string chipStr = chips >= 0.0
+            ? $"+{chips.ToString("0.##", CultureInfo.InvariantCulture)} j."
+            : $"{chips.ToString("0.##", CultureInfo.InvariantCulture)} j.";
+        return $"{bbStr} · {chipStr}";
+    }
+
+    private string FormatComparisonEv(double bb)
+    {
+        if (_comparisonUnit == VillainThresholdUnit.Chips)
+        {
+            double chips = EvCalculator.BbToChips(bb, BigBlindChips);
+            return chips >= 0.0
+                ? $"+{chips.ToString("0.##", CultureInfo.InvariantCulture)} j."
+                : $"{chips.ToString("0.##", CultureInfo.InvariantCulture)} j.";
+        }
+
+        return FormatSignedBb(bb);
+    }
+
+    private static string FormatSignedBb(double bb) =>
+        bb >= 0.0
+            ? $"+{bb.ToString("0.00", CultureInfo.InvariantCulture)} bb"
+            : $"{bb.ToString("0.00", CultureInfo.InvariantCulture)} bb";
+}
+
+public sealed record VillainRowSavedState(
+    VillainActionReaction Reaction,
+    double Threshold,
+    VillainThresholdUnit Unit,
+    bool VillainBetsFirst,
+    double VillainBetValue,
+    VillainThresholdUnit VillainBetUnit);
+
+public sealed class VillainProfilePresetChipViewModel : ObservableObject
+{
+    private bool _isActive;
+
+    public VillainProfilePresetChipViewModel(
+        string id,
+        string name,
+        Brush accentBrush,
+        bool isActive,
+        Action onSelect)
+    {
+        Id = id;
+        Name = name;
+        AccentBrush = accentBrush;
+        _isActive = isActive;
+        SelectCommand = new RelayCommand(onSelect);
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public Brush AccentBrush { get; }
+    public RelayCommand SelectCommand { get; }
+
+    public bool IsActive
+    {
+        get => _isActive;
+        set => SetProperty(ref _isActive, value);
+    }
+}
+
+public sealed class VillainGroupDecisionRowViewModel : ObservableObject
+{
+    private static readonly SolidColorBrush FoldBg = CreateRowBrush(0xFE, 0xF2, 0xF2);
+    private static readonly SolidColorBrush FoldBorder = CreateRowBrush(0xFE, 0xCA, 0xCA);
+    private static readonly SolidColorBrush FoldFg = CreateRowBrush(0xDC, 0x26, 0x26);
+
+    private static readonly SolidColorBrush CallBg = CreateRowBrush(0xEC, 0xFD, 0xF5);
+    private static readonly SolidColorBrush CallBorder = CreateRowBrush(0xA7, 0xF3, 0xD0);
+    private static readonly SolidColorBrush CallFg = CreateRowBrush(0x05, 0x96, 0x69);
+
+    private static readonly SolidColorBrush RaiseBg = CreateRowBrush(0xF5, 0xF3, 0xFF);
+    private static readonly SolidColorBrush RaiseBorder = CreateRowBrush(0xDD, 0xD6, 0xFE);
+    private static readonly SolidColorBrush RaiseFg = CreateRowBrush(0x6D, 0x28, 0xD9);
+
+    private readonly Action<VillainGroupDecisionRowViewModel> _onChanged;
+    private readonly Func<double> _activePotProvider;
+    private readonly Func<double> _bigBlindChipsProvider;
+    private VillainActionReaction _manualReaction;
+    private VillainThresholdUnit _thresholdUnit;
+    private double _thresholdValue;
+    private string _thresholdText;
+    private bool _villainBetsFirst;
+    private double _villainBetValue;
+    private VillainThresholdUnit _villainBetUnit;
+    private string _villainBetText;
+    private bool _isAfterVillainMode;
+    private double _heroRawEquityPercent;
+    private double _paidByBetterShare;
+    private VillainActionReaction _effectiveReaction = VillainActionReaction.Call;
+    private bool _suppressCallback;
+
+    public VillainGroupDecisionRowViewModel(
+        string groupId,
+        string groupName,
+        HandStrengthBucket bucket,
+        Brush colorBrush,
+        double weightInInput,
+        double frequencyPercent,
+        int comboCount,
+        HandRange groupRange,
+        bool isUnassignedGroup,
+        VillainActionReaction manualReaction,
+        double thresholdValue,
+        VillainThresholdUnit thresholdUnit,
+        bool villainBetsFirst,
+        double villainBetValue,
+        VillainThresholdUnit villainBetUnit,
+        bool isAfterVillainMode,
+        double heroRawEquityPercent,
+        double paidByBetterShare,
+        Func<double> activePotProvider,
+        Func<double> bigBlindChipsProvider,
+        Action<VillainGroupDecisionRowViewModel> onChanged)
+    {
+        GroupId = groupId;
+        GroupName = groupName;
+        Bucket = bucket;
+        ColorBrush = colorBrush;
+        WeightInInput = weightInInput;
+        FrequencyPercent = frequencyPercent;
+        ComboCount = comboCount;
+        GroupRange = groupRange;
+        IsUnassignedGroup = isUnassignedGroup;
+        _manualReaction = manualReaction;
+        _thresholdValue = thresholdValue <= 0.0 || double.IsInfinity(thresholdValue) ? 0.0 : thresholdValue;
+        _thresholdUnit = thresholdUnit;
+        _thresholdText = FormatThresholdText(_thresholdValue);
+        _villainBetsFirst = villainBetsFirst;
+        _villainBetValue = Math.Max(0.0, villainBetValue);
+        _villainBetUnit = villainBetUnit;
+        _villainBetText = _villainBetValue.ToString("0.#", CultureInfo.InvariantCulture);
+        _isAfterVillainMode = isAfterVillainMode;
+        _heroRawEquityPercent = heroRawEquityPercent;
+        _paidByBetterShare = paidByBetterShare;
+        _activePotProvider = activePotProvider;
+        _bigBlindChipsProvider = bigBlindChipsProvider;
+        _onChanged = onChanged;
+
+        SetReactionCommand = new RelayCommand<string>(SetReactionFromParameter);
+        ToggleThresholdUnitCommand = new RelayCommand(ToggleThresholdUnit);
+        ToggleVillainFirstActionCommand = new RelayCommand<string>(SetVillainFirstActionFromParam);
+        ToggleVillainBetUnitCommand = new RelayCommand(ToggleVillainBetUnit);
+    }
+
+    public string GroupId { get; }
+    public string GroupName { get; }
+    public HandStrengthBucket Bucket { get; }
+    public Brush ColorBrush { get; }
+    public double WeightInInput { get; }
+    public double FrequencyPercent { get; }
+    public int ComboCount { get; }
+    public HandRange GroupRange { get; }
+    public bool IsUnassignedGroup { get; }
+
+    public string FrequencyText => PercentageFormatter.Format(FrequencyPercent);
+    public string CombosText => $"{WeightInInput:0.#} c.";
+    public string HeroEquityText => PercentageFormatter.Format(_heroRawEquityPercent);
+    public double HeroRawEquityPercent => _heroRawEquityPercent;
+    public double PaidByBetterShare => _paidByBetterShare;
+    public bool IsInfinityThreshold => _thresholdValue <= 0.0;
+
+    public VillainActionReaction ManualReaction => _manualReaction;
+    public VillainThresholdUnit ThresholdUnit => _thresholdUnit;
+    public double ThresholdValue => _thresholdValue;
+
+    public bool IsAutoMode => _manualReaction == VillainActionReaction.AutoThreshold;
+    public string ThresholdUnitLabel => _thresholdUnit switch
+    {
+        VillainThresholdUnit.PercentPot => "% Pot",
+        VillainThresholdUnit.Chips => "j.",
+        _ => "bb"
+    };
+
+    public string ThresholdText
+    {
+        get => _thresholdText;
+        set
+        {
+            string trimmed = (value ?? string.Empty).Trim();
+            if (trimmed is "∞" or "inf" or "INF")
+            {
+                _thresholdValue = 0.0;
+                if (SetProperty(ref _thresholdText, "∞"))
+                {
+                    OnPropertyChanged(nameof(IsInfinityThreshold));
+                }
+
+                if (!_suppressCallback)
+                {
+                    _manualReaction = VillainActionReaction.AutoThreshold;
+                    OnPropertyChanged(nameof(ManualReaction));
+                    OnPropertyChanged(nameof(IsAutoMode));
+                    _onChanged(this);
+                }
+                return;
+            }
+
+            string norm = trimmed.Replace(',', '.');
+            if (double.TryParse(norm, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+            {
+                if (parsed <= 0.0)
+                {
+                    _thresholdValue = 0.0;
+                    _thresholdText = "∞";
+                    OnPropertyChanged(nameof(ThresholdText));
+                    OnPropertyChanged(nameof(IsInfinityThreshold));
+                }
+                else
+                {
+                    _thresholdValue = parsed;
+                    SetProperty(ref _thresholdText, value ?? string.Empty);
+                    OnPropertyChanged(nameof(IsInfinityThreshold));
+                }
+
+                if (!_suppressCallback)
+                {
+                    _manualReaction = VillainActionReaction.AutoThreshold;
+                    OnPropertyChanged(nameof(ManualReaction));
+                    OnPropertyChanged(nameof(IsAutoMode));
+                    _onChanged(this);
+                }
+            }
+            else
+            {
+                SetProperty(ref _thresholdText, value ?? string.Empty);
+            }
+        }
+    }
+
+    public VillainActionReaction EffectiveReaction => _effectiveReaction;
+    public bool IsEffectiveFold => _effectiveReaction == VillainActionReaction.Fold;
+    public bool IsEffectiveCall => _effectiveReaction == VillainActionReaction.Call;
+    public bool IsEffectiveRaise => _effectiveReaction == VillainActionReaction.Raise;
+
+    public string EffectiveReactionLabel => _effectiveReaction switch
+    {
+        VillainActionReaction.Fold => "Fold",
+        VillainActionReaction.Raise => "Raise",
+        _ => "Call"
+    };
+
+    public Brush EffectiveBg => _effectiveReaction switch
+    {
+        VillainActionReaction.Fold => FoldBg,
+        VillainActionReaction.Raise => RaiseBg,
+        _ => CallBg
+    };
+
+    public Brush EffectiveBorder => _effectiveReaction switch
+    {
+        VillainActionReaction.Fold => FoldBorder,
+        VillainActionReaction.Raise => RaiseBorder,
+        _ => CallBorder
+    };
+
+    public Brush EffectiveFg => _effectiveReaction switch
+    {
+        VillainActionReaction.Fold => FoldFg,
+        VillainActionReaction.Raise => RaiseFg,
+        _ => CallFg
+    };
+
+    public RelayCommand<string> SetReactionCommand { get; }
+    public RelayCommand ToggleThresholdUnitCommand { get; }
+    public RelayCommand<string> ToggleVillainFirstActionCommand { get; }
+    public RelayCommand ToggleVillainBetUnitCommand { get; }
+
+    public bool IsAfterVillainMode
+    {
+        get => _isAfterVillainMode;
+        private set
+        {
+            if (SetProperty(ref _isAfterVillainMode, value))
+            {
+                OnPropertyChanged(nameof(IsFirstToActMode));
+            }
+        }
+    }
+
+    public bool IsFirstToActMode => !_isAfterVillainMode;
+
+    public void SetPositionMode(bool isAfterVillain) => IsAfterVillainMode = isAfterVillain;
+
+    public void NotifyBlindChanged()
+    {
+        OnPropertyChanged(nameof(ThresholdUnitLabel));
+        OnPropertyChanged(nameof(VillainBetUnitLabel));
+    }
+
+    public bool VillainBetsFirst => _villainBetsFirst;
+    public bool VillainChecksFirst => !_villainBetsFirst;
+    public double VillainBetValue => _villainBetValue;
+    public VillainThresholdUnit VillainBetUnit => _villainBetUnit;
+    public string VillainBetUnitLabel => _villainBetUnit switch
+    {
+        VillainThresholdUnit.PercentPot => "% Pot",
+        VillainThresholdUnit.Chips => "j.",
+        _ => "bb"
+    };
+
+    public string VillainBetText
+    {
+        get => _villainBetText;
+        set
+        {
+            if (SetProperty(ref _villainBetText, value) && !_suppressCallback)
+            {
+                string norm = (value ?? string.Empty).Trim().Replace(',', '.');
+                if (double.TryParse(norm, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v >= 0.0)
+                {
+                    _villainBetValue = v;
+                    _villainBetsFirst = v > 0.0 || _villainBetsFirst;
+                    OnPropertyChanged(nameof(VillainBetsFirst));
+                    OnPropertyChanged(nameof(VillainChecksFirst));
+                    _onChanged(this);
+                }
+            }
+        }
+    }
+
+    private void SetVillainFirstActionFromParam(string? param)
+    {
+        bool bet = string.Equals(param, "Bet", StringComparison.OrdinalIgnoreCase);
+        if (_villainBetsFirst == bet) return;
+        _villainBetsFirst = bet;
+        OnPropertyChanged(nameof(VillainBetsFirst));
+        OnPropertyChanged(nameof(VillainChecksFirst));
+        _onChanged(this);
+    }
+
+    private void ToggleVillainBetUnit()
+    {
+        double activePot = Math.Max(0.01, _activePotProvider());
+        double bbChips = Math.Max(0.01, _bigBlindChipsProvider());
+        var nextUnit = _villainBetUnit switch
+        {
+            VillainThresholdUnit.PercentPot => VillainThresholdUnit.BigBlinds,
+            VillainThresholdUnit.BigBlinds => VillainThresholdUnit.Chips,
+            _ => VillainThresholdUnit.PercentPot
+        };
+        double converted = EvCalculator.ConvertThresholdValue(_villainBetValue, _villainBetUnit, nextUnit, activePot, bbChips);
+        _villainBetUnit = nextUnit;
+        _villainBetValue = Math.Max(0.0, Math.Round(converted, 2));
+        _suppressCallback = true;
+        _villainBetText = _villainBetValue.ToString("0.##", CultureInfo.InvariantCulture);
+        OnPropertyChanged(nameof(VillainBetText));
+        OnPropertyChanged(nameof(VillainBetUnitLabel));
+        _suppressCallback = false;
+        _onChanged(this);
+    }
+
+    public void SetHeroRawStats(double eqPct, double paidByBetterShare)
+    {
+        _paidByBetterShare = Math.Clamp(paidByBetterShare, 0.0, 1.0);
+        if (SetProperty(ref _heroRawEquityPercent, eqPct))
+        {
+            OnPropertyChanged(nameof(HeroEquityText));
+        }
+    }
+
+    public void ApplyPresetThreshold(VillainActionReaction reaction, double threshold, VillainThresholdUnit unit)
+    {
+        _suppressCallback = true;
+        _manualReaction = reaction;
+        _thresholdValue = threshold <= 0.0 || double.IsInfinity(threshold) ? 0.0 : threshold;
+        _thresholdUnit = unit;
+        _thresholdText = FormatThresholdText(_thresholdValue);
+        OnPropertyChanged(nameof(ManualReaction));
+        OnPropertyChanged(nameof(IsAutoMode));
+        OnPropertyChanged(nameof(IsInfinityThreshold));
+        OnPropertyChanged(nameof(ThresholdText));
+        OnPropertyChanged(nameof(ThresholdUnitLabel));
+        _suppressCallback = false;
+    }
+
+    public void UpdateEffectiveReaction(double potBb, double betBb)
+    {
+        var eff = EvCalculator.ResolveReactionForBet(betBb, potBb, _manualReaction, _thresholdValue, _thresholdUnit, _bigBlindChipsProvider());
+        if (SetProperty(ref _effectiveReaction, eff))
+        {
+            OnPropertyChanged(nameof(IsEffectiveFold));
+            OnPropertyChanged(nameof(IsEffectiveCall));
+            OnPropertyChanged(nameof(IsEffectiveRaise));
+            OnPropertyChanged(nameof(EffectiveReactionLabel));
+            OnPropertyChanged(nameof(EffectiveBg));
+            OnPropertyChanged(nameof(EffectiveBorder));
+            OnPropertyChanged(nameof(EffectiveFg));
+        }
+    }
+
+    private void SetReactionFromParameter(string? param)
+    {
+        if (!Enum.TryParse<VillainActionReaction>(param, out var target))
+        {
+            return;
+        }
+
+        _manualReaction = target;
+        OnPropertyChanged(nameof(ManualReaction));
+        OnPropertyChanged(nameof(IsAutoMode));
+        _onChanged(this);
+    }
+
+    private void ToggleThresholdUnit()
+    {
+        double activePot = Math.Max(0.01, _activePotProvider());
+        double bbChips = Math.Max(0.01, _bigBlindChipsProvider());
+        var nextUnit = _thresholdUnit switch
+        {
+            VillainThresholdUnit.PercentPot => VillainThresholdUnit.BigBlinds,
+            VillainThresholdUnit.BigBlinds => VillainThresholdUnit.Chips,
+            _ => VillainThresholdUnit.PercentPot
+        };
+
+        double converted = EvCalculator.ConvertThresholdValue(_thresholdValue, _thresholdUnit, nextUnit, activePot, bbChips);
+        _thresholdUnit = nextUnit;
+        _thresholdValue = converted <= 0.0 ? 0.0 : Math.Round(converted, 2);
+
+        _suppressCallback = true;
+        _thresholdText = FormatThresholdText(_thresholdValue);
+        OnPropertyChanged(nameof(ThresholdText));
+        OnPropertyChanged(nameof(ThresholdUnitLabel));
+        OnPropertyChanged(nameof(IsInfinityThreshold));
+        _suppressCallback = false;
+
+        _manualReaction = VillainActionReaction.AutoThreshold;
+        OnPropertyChanged(nameof(ManualReaction));
+        OnPropertyChanged(nameof(IsAutoMode));
+        _onChanged(this);
+    }
+
+    private static string FormatThresholdText(double val) =>
+        val <= 0.0 || double.IsInfinity(val) || double.IsNaN(val)
+            ? "∞"
+            : val.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static SolidColorBrush CreateRowBrush(byte r, byte g, byte b)
+    {
+        var bsh = new SolidColorBrush(Color.FromRgb(r, g, b));
+        bsh.Freeze();
+        return bsh;
+    }
+}
+
+public sealed record BettingLineViewModel(
+    BettingLineEvaluation Model,
+    VillainThresholdUnit DisplayUnit = VillainThresholdUnit.PercentPot,
+    double PotBb = 10.0,
+    double BigBlindChips = 10.0)
+{
+    public string LineLabel
+    {
+        get
+        {
+            if (Model.LineLabel.StartsWith("Fold", StringComparison.Ordinal) ||
+                Model.LineLabel.StartsWith("Call", StringComparison.Ordinal) ||
+                Model.LineLabel.StartsWith("Max EV · Fold", StringComparison.Ordinal) ||
+                Model.LineLabel.StartsWith("Max EV · Call", StringComparison.Ordinal) ||
+                Model.LineLabel.StartsWith("Max EV · Raise", StringComparison.Ordinal) ||
+                Model.LineLabel.StartsWith("Raise", StringComparison.Ordinal))
+            {
+                if (DisplayUnit == VillainThresholdUnit.Chips && Model.BetBb > 0.0)
+                {
+                    double chipsVal = EvCalculator.BbToChips(Model.BetBb, BigBlindChips);
+                    if (Model.LineLabel.Contains("Raise ×2.5", StringComparison.Ordinal))
+                        return $"Raise ×2.5 · {chipsVal:0.##} j.";
+                    if (Model.LineLabel.Contains("Raise ×3", StringComparison.Ordinal))
+                        return $"Raise ×3 · {chipsVal:0.##} j.";
+                    if (Model.LineLabel.StartsWith("Max EV · Raise", StringComparison.Ordinal))
+                        return $"Max EV · Raise {chipsVal:0.##} j.";
+                }
+                return Model.LineLabel;
+            }
+
+            string baseLabel;
+            if (Model.IsAllIn)
+            {
+                double pct = PotBb > 0.0 ? Model.BetBb / PotBb * 100.0 : Model.SizingFractionOfPot * 100.0;
+                baseLabel = DisplayUnit switch
+                {
+                    VillainThresholdUnit.BigBlinds => $"All-In · {Model.BetBb:0.##} bb",
+                    VillainThresholdUnit.Chips => $"All-In · {EvCalculator.BbToChips(Model.BetBb, BigBlindChips):0.##} j.",
+                    _ => $"All-In · {pct:0.#} %"
+                };
+            }
+            else if (Model.BetBb <= 0.0)
+            {
+                baseLabel = "Check";
+            }
+            else
+            {
+                double pct = PotBb > 0.0 ? Model.BetBb / PotBb * 100.0 : Model.SizingFractionOfPot * 100.0;
+                baseLabel = DisplayUnit switch
+                {
+                    VillainThresholdUnit.BigBlinds => $"Bet {Model.BetBb:0.##} bb",
+                    VillainThresholdUnit.Chips => $"Bet {EvCalculator.BbToChips(Model.BetBb, BigBlindChips):0.##} j.",
+                    _ => $"Bet {pct:0.#} %"
+                };
+            }
+
+            return Model.IsOptimalValueMax ? $"Max EV · {baseLabel}" : baseLabel;
+        }
+    }
+
+    public string FoldPercentText => PercentageFormatter.Format(Model.FoldPercent);
+    public string CallPercentText => PercentageFormatter.Format(Model.CallPercent);
+    public string HeroEquityVsCallText => PercentageFormatter.Format(Model.HeroEquityVsCallPercent);
+    public string PaidByBetterPercentText => PercentageFormatter.Format(Model.PaidByBetterPercent);
+    public string EvBbText
+    {
+        get
+        {
+            if (DisplayUnit == VillainThresholdUnit.Chips)
+            {
+                double chips = EvCalculator.BbToChips(Model.EvBb, BigBlindChips);
+                return chips >= 0.0
+                    ? $"+{chips.ToString("0.##", CultureInfo.InvariantCulture)} j."
+                    : $"{chips.ToString("0.##", CultureInfo.InvariantCulture)} j.";
+            }
+
+            return Model.EvBb >= 0.0
+                ? $"+{Model.EvBb.ToString("0.00", CultureInfo.InvariantCulture)} bb"
+                : $"{Model.EvBb.ToString("0.00", CultureInfo.InvariantCulture)} bb";
+        }
+    }
+    public bool IsBestLine => Model.IsBestLine;
+    public bool IsOptimalValueMax => Model.IsOptimalValueMax;
+    public bool IsValueCutRisk => Model.IsValueCutRisk;
+    public bool IsPositiveEv => Model.EvBb >= 0.0;
 }

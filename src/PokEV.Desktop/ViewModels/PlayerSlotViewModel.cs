@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows.Media;
 using PokEV.Desktop.Infrastructure;
 using PokEV.Engine.Cards;
@@ -7,6 +8,25 @@ using PokEV.Engine.Evaluation;
 using PokEV.Engine.Ranges;
 
 namespace PokEV.Desktop.ViewModels;
+
+public sealed class PositionPillViewModel : ObservableObject
+{
+    private bool _isSelected;
+
+    public PositionPillViewModel(string label, bool isSelected)
+    {
+        Label = label;
+        _isSelected = isSelected;
+    }
+
+    public string Label { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+}
 
 public sealed class PlayerSlotViewModel : ObservableObject
 {
@@ -21,7 +41,8 @@ public sealed class PlayerSlotViewModel : ObservableObject
     ];
 
     private readonly Action<PlayerSlotViewModel> _onRangeChanged;
-    private readonly Action<PlayerSlotViewModel> _onAutoSelectionChanged;
+    private readonly Action<PlayerSlotViewModel, string> _onPositionSelected;
+    private readonly Action? _onPaintStrokeCompleted;
 
     private int _index;
     private string _rangeText;
@@ -35,38 +56,64 @@ public sealed class PlayerSlotViewModel : ObservableObject
     private double _tieRate;
     private bool _hasResult;
     private bool _isTarget;
+    private bool _canRemove;
 
-    private bool _isAutoMode;
-    private bool _isModifiedAuto;
-    private string? _autoOriginLabel;
+    private bool _isPositionCustomized;
     private bool _isExactHandMode;
     private Card[] _exactCards = [];
     private string _savedRangeBackup = string.Empty;
 
     private IReadOnlyList<string> _availablePositions = [];
     private string _selectedPosition = "BTN";
-    private IReadOnlyList<string> _availableActions = [];
-    private string _selectedAction = "Open Raise Standard";
-    private bool _suppressAutoCallback;
+    private bool _suppressCustomFlag;
+    private bool _suppressMatrixSync;
 
     public PlayerSlotViewModel(
         int index,
         string initialRange,
         Action<PlayerSlotViewModel> onRangeChanged,
-        Action<PlayerSlotViewModel> onAutoSelectionChanged,
-        bool isAutoMode = false)
+        Action<PlayerSlotViewModel, string> onPositionSelected,
+        Func<PlayerSlotViewModel, CardMask>? getBlockedCards = null,
+        Action? onPaintStrokeCompleted = null)
     {
         _index = index;
         _rangeText = initialRange;
         _savedRangeBackup = initialRange;
         _onRangeChanged = onRangeChanged;
-        _onAutoSelectionChanged = onAutoSelectionChanged;
-        _isAutoMode = isAutoMode;
+        _onPositionSelected = onPositionSelected;
+        _onPaintStrokeCompleted = onPaintStrokeCompleted;
+
+        PositionPills = new ObservableCollection<PositionPillViewModel>();
+        SelectPositionCommand = new RelayCommand<string>(SelectPosition);
 
         AccentBrush = new SolidColorBrush(PlayerAccentColors[index % PlayerAccentColors.Length]);
         AccentBrush.Freeze();
+
+        Matrix = new InteractiveMatrixViewModel
+        {
+            ShowSummaryBadge = false,
+            ShowHeaderTitle = false
+        };
+        Matrix.AttachEditorTarget(OnMatrixEdited);
+        if (getBlockedCards is not null)
+        {
+            Matrix.AttachBlockedCardsProvider(() => getBlockedCards(this));
+        }
+        Matrix.PaintStrokeCompleted += () => _onPaintStrokeCompleted?.Invoke();
+
         ParseCurrentRange();
+        SyncMatrix(resetHistory: true);
     }
+
+    public InteractiveMatrixViewModel Matrix { get; }
+
+    public bool CanRemove
+    {
+        get => _canRemove;
+        set => SetProperty(ref _canRemove, value);
+    }
+
+    public string MatrixHeaderTitle => $"{DisplayName} · {ModeBadgeText}";
 
     public int Index
     {
@@ -77,17 +124,16 @@ public sealed class PlayerSlotViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(DisplayName));
                 OnPropertyChanged(nameof(ShortBadge));
-                OnPropertyChanged(nameof(AutoRole));
-                OnPropertyChanged(nameof(ActionLabel));
             }
         }
     }
 
     public string DisplayName => $"Joueur {Index + 1}";
     public string ShortBadge => $"J{Index + 1}";
-    public AutoPlayerRole AutoRole => Index == 0 ? AutoPlayerRole.Opener : AutoPlayerRole.Defender;
-    public string ActionLabel => AutoRole == AutoPlayerRole.Opener ? "Action :" : "Défense vs J1 :";
     public SolidColorBrush AccentBrush { get; }
+
+    public ObservableCollection<PositionPillViewModel> PositionPills { get; }
+    public RelayCommand<string> SelectPositionCommand { get; }
 
     public bool IsTarget
     {
@@ -105,6 +151,7 @@ public sealed class PlayerSlotViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsRangeMode));
                 OnPropertyChanged(nameof(ModeBadgeText));
                 OnPropertyChanged(nameof(ExactCardSlots));
+                SyncPositionPills();
 
                 if (value)
                 {
@@ -113,7 +160,6 @@ public sealed class PlayerSlotViewModel : ObservableObject
                         _savedRangeBackup = _rangeText;
                     }
 
-                    // If current text already parses as a single combo, adopt its 2 cards
                     if (Combo.TryParse(_rangeText, out var combo))
                     {
                         _exactCards = [combo.Card1, combo.Card2];
@@ -134,7 +180,6 @@ public sealed class PlayerSlotViewModel : ObservableObject
                 }
                 else
                 {
-                    // Restore previous range when returning to Range mode if text was an exact combo or empty
                     if (!string.IsNullOrWhiteSpace(_savedRangeBackup) &&
                         (string.IsNullOrWhiteSpace(_rangeText) || Combo.TryParse(_rangeText, out _)))
                     {
@@ -151,6 +196,7 @@ public sealed class PlayerSlotViewModel : ObservableObject
     }
 
     public bool IsRangeMode => !IsExactHandMode;
+    public bool IsPositionCustomized => _isPositionCustomized;
 
     public IReadOnlyList<Card> ExactCards => _exactCards;
 
@@ -163,44 +209,13 @@ public sealed class PlayerSlotViewModel : ObservableObject
         new BoardCardSlotViewModel(1, _exactCards.Length >= 2 ? _exactCards[1] : null)
     ];
 
-    public bool IsAutoMode
-    {
-        get => _isAutoMode;
-        set
-        {
-            if (SetProperty(ref _isAutoMode, value))
-            {
-                if (value)
-                {
-                    IsExactHandMode = false;
-                    _isModifiedAuto = false;
-                    _autoOriginLabel = null;
-                }
-
-                OnPropertyChanged(nameof(IsCustomMode));
-                OnPropertyChanged(nameof(ModeBadgeText));
-                if (value && !_suppressAutoCallback)
-                {
-                    _onAutoSelectionChanged(this);
-                }
-            }
-        }
-    }
-
-    public bool IsCustomMode => !IsAutoMode;
-
     public string ModeBadgeText
     {
         get
         {
-            if (IsExactHandMode) return "Main exacte";
-            if (IsAutoMode) return $"Auto · {SelectedPosition} {ShortenAction(SelectedAction)}";
-            if (_isModifiedAuto && !string.IsNullOrEmpty(_autoOriginLabel))
-            {
-                return $"{_autoOriginLabel} · Personnalisé";
-            }
-
-            return "Personnalisé";
+            if (IsExactHandMode) return $"Main exacte · {SelectedPosition}";
+            if (_isPositionCustomized) return $"{SelectedPosition} · Modifié";
+            return SelectedPosition;
         }
     }
 
@@ -213,31 +228,14 @@ public sealed class PlayerSlotViewModel : ObservableObject
     public string SelectedPosition
     {
         get => _selectedPosition;
-        set
+        private set
         {
-            if (SetProperty(ref _selectedPosition, value) && IsAutoMode && !_suppressAutoCallback)
+            if (SetProperty(ref _selectedPosition, value))
             {
                 OnPropertyChanged(nameof(ModeBadgeText));
-                _onAutoSelectionChanged(this);
-            }
-        }
-    }
-
-    public IReadOnlyList<string> AvailableActions
-    {
-        get => _availableActions;
-        private set => SetProperty(ref _availableActions, value);
-    }
-
-    public string SelectedAction
-    {
-        get => _selectedAction;
-        set
-        {
-            if (SetProperty(ref _selectedAction, value) && IsAutoMode && !_suppressAutoCallback)
-            {
-                OnPropertyChanged(nameof(ModeBadgeText));
-                _onAutoSelectionChanged(this);
+                OnPropertyChanged(nameof(MatrixHeaderTitle));
+                Matrix.UpdateTitleOnly(MatrixHeaderTitle);
+                SyncPositionPills();
             }
         }
     }
@@ -252,9 +250,19 @@ public sealed class PlayerSlotViewModel : ObservableObject
                 if (!IsExactHandMode)
                 {
                     _savedRangeBackup = value;
+                    if (!_suppressCustomFlag && !_isPositionCustomized)
+                    {
+                        _isPositionCustomized = true;
+                        OnPropertyChanged(nameof(ModeBadgeText));
+                        OnPropertyChanged(nameof(MatrixHeaderTitle));
+                    }
                 }
 
                 ParseCurrentRange();
+                if (!_suppressMatrixSync)
+                {
+                    SyncMatrix(resetHistory: false);
+                }
                 _onRangeChanged(this);
             }
         }
@@ -310,6 +318,69 @@ public sealed class PlayerSlotViewModel : ObservableObject
     public double EquityBarFraction => HasResult ? Math.Clamp(Equity, 0.0, 1.0) : 0.0;
     public string WinTieText => HasResult ? $"Win {PercentageFormatter.Format(WinRate * 100.0)} · Tie {PercentageFormatter.Format(TieRate * 100.0)}" : string.Empty;
 
+    public void SelectPosition(string? position)
+    {
+        if (string.IsNullOrWhiteSpace(position)) return;
+
+        // Preserve 2 exact cards & ExactHandMode when switching seat position (contextual update only)
+        _selectedPosition = position;
+        if (!IsExactHandMode)
+        {
+            _isPositionCustomized = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedPosition));
+        OnPropertyChanged(nameof(ModeBadgeText));
+        SyncPositionPills();
+
+        _onPositionSelected(this, position);
+    }
+
+    public void UpdateSavedPositionRangeBackup(string standardRange)
+    {
+        _savedRangeBackup = standardRange;
+    }
+
+    public void ConfigurePositions(GameFormat format, string? preferredPosition = null)
+    {
+        var positions = AutoRangeLibrary.GetStandardPositions(format);
+        AvailablePositions = positions;
+
+        string targetPos = preferredPosition ?? SelectedPosition;
+        if (!positions.Contains(targetPos))
+        {
+            targetPos = Index == 0 ? "BTN" : "BB";
+            if (!positions.Contains(targetPos)) targetPos = positions[0];
+        }
+
+        _selectedPosition = targetPos;
+        OnPropertyChanged(nameof(SelectedPosition));
+        OnPropertyChanged(nameof(ModeBadgeText));
+
+        PositionPills.Clear();
+        foreach (var p in positions)
+        {
+            PositionPills.Add(new PositionPillViewModel(p, IsRangeMode && string.Equals(p, targetPos, StringComparison.Ordinal)));
+        }
+    }
+
+    public void LoadStandardPositionRange(GameFormat format, int stackBb, AutoRangeLibrary library)
+    {
+        if (IsExactHandMode) return;
+        _isPositionCustomized = false;
+        OnPropertyChanged(nameof(ModeBadgeText));
+        SyncPositionPills();
+        _suppressCustomFlag = true;
+        try
+        {
+            RangeText = library.ResolveStandardPositionRangeText(format, stackBb, SelectedPosition);
+        }
+        finally
+        {
+            _suppressCustomFlag = false;
+        }
+    }
+
     public void SetExactHand(IReadOnlyList<Card> cards)
     {
         _exactCards = cards.Take(2).ToArray();
@@ -318,85 +389,71 @@ public sealed class PlayerSlotViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRangeMode));
         OnPropertyChanged(nameof(ExactCardSlots));
         OnPropertyChanged(nameof(ModeBadgeText));
+        OnPropertyChanged(nameof(MatrixHeaderTitle));
+        SyncPositionPills();
 
         string newText = _exactCards.Length == 2 ? $"{_exactCards[0]}{_exactCards[1]}" : string.Empty;
         _rangeText = newText;
         OnPropertyChanged(nameof(RangeText));
         ParseCurrentRange();
+        SyncMatrix(resetHistory: false);
         _onRangeChanged(this);
     }
 
+    private void OnMatrixEdited(string newRangeText)
+    {
+        _suppressMatrixSync = true;
+        try
+        {
+            ApplyManualRangeEdit(newRangeText);
+        }
+        finally
+        {
+            _suppressMatrixSync = false;
+        }
+
+        Matrix.UpdateTitleOnly(MatrixHeaderTitle);
+    }
+
+    public void SyncMatrix(bool resetHistory)
+    {
+        if (resetHistory)
+        {
+            Matrix.ResetHistory(_rangeText);
+        }
+
+        Matrix.DisplayEditableRange(
+            _parsedRange,
+            _rangeText,
+            MatrixHeaderTitle,
+            recordHistory: false,
+            syncSlider: !Matrix.IsApplyingSliderInterval);
+
+        if (Matrix.IsComboPopoverOpen)
+        {
+            Matrix.RefreshComboPopoverStates();
+        }
+    }
+
     /// <summary>
-    /// Applies a manual range edit (e.g. via live 13x13 matrix or slider).
-    /// If currently in Auto mode, transitions cleanly to a hybrid "(Personnalisé)" state without resetting the grid.
+    /// Applies a manual range edit from the 13x13 matrix, strength slider, or text box
+    /// while preserving editability on the fly.
     /// </summary>
     public void ApplyManualRangeEdit(string newText)
     {
-        if (IsExactHandMode)
+        if (_isExactHandMode)
         {
             _isExactHandMode = false;
             OnPropertyChanged(nameof(IsExactHandMode));
             OnPropertyChanged(nameof(IsRangeMode));
+            OnPropertyChanged(nameof(ExactCardSlots));
         }
 
-        if (IsAutoMode)
-        {
-            _autoOriginLabel = $"{SelectedPosition} {ShortenAction(SelectedAction)}";
-            _isModifiedAuto = true;
-            _isAutoMode = false;
-            OnPropertyChanged(nameof(IsAutoMode));
-            OnPropertyChanged(nameof(IsCustomMode));
-        }
-
+        _isPositionCustomized = true;
         OnPropertyChanged(nameof(ModeBadgeText));
+        OnPropertyChanged(nameof(MatrixHeaderTitle));
+        SyncPositionPills();
         RangeText = newText;
-    }
-
-    public void SwitchToPureCustomMode()
-    {
-        if (IsAutoMode)
-        {
-            _autoOriginLabel = $"{SelectedPosition} {ShortenAction(SelectedAction)}";
-            _isModifiedAuto = true;
-            _isAutoMode = false;
-            OnPropertyChanged(nameof(IsAutoMode));
-            OnPropertyChanged(nameof(IsCustomMode));
-            OnPropertyChanged(nameof(ModeBadgeText));
-        }
-    }
-
-    public void ConfigureAutoOptions(GameFormat format, string? preferredPosition = null, string? preferredAction = null)
-    {
-        _suppressAutoCallback = true;
-        try
-        {
-            var positions = AutoRangeLibrary.GetPositions(format, AutoRole);
-            var actions = AutoRangeLibrary.GetActions(AutoRole);
-            AvailablePositions = positions;
-            AvailableActions = actions;
-
-            string targetPos = preferredPosition ?? SelectedPosition;
-            SelectedPosition = positions.Contains(targetPos)
-                ? targetPos
-                : (AutoRole == AutoPlayerRole.Opener ? positions[Math.Min(positions.Count - 1, 2)] : positions[^1]);
-
-            string targetAct = preferredAction ?? SelectedAction;
-            SelectedAction = actions.Contains(targetAct) ? targetAct : actions[0];
-            OnPropertyChanged(nameof(ModeBadgeText));
-        }
-        finally
-        {
-            _suppressAutoCallback = false;
-        }
-    }
-
-    public void ApplyAutoRange(GameFormat format, int stackBb, AutoRangeLibrary library)
-    {
-        if (!IsAutoMode) return;
-        _isModifiedAuto = false;
-        _autoOriginLabel = null;
-        OnPropertyChanged(nameof(ModeBadgeText));
-        RangeText = library.ResolveRangeText(format, stackBb, AutoRole, SelectedPosition, SelectedAction);
     }
 
     public void UpdateBoardRemoval(CardMask deadMask)
@@ -414,6 +471,10 @@ public sealed class PlayerSlotViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ComboSummary));
+        if (!_suppressMatrixSync)
+        {
+            SyncMatrix(resetHistory: false);
+        }
     }
 
     public void ApplyEquityResult(PlayerEquity equity)
@@ -435,13 +496,13 @@ public sealed class PlayerSlotViewModel : ObservableObject
         TieRate = 0;
     }
 
-    private static string ShortenAction(string action) =>
-        action switch
+    private void SyncPositionPills()
+    {
+        foreach (var pill in PositionPills)
         {
-            "Open Raise Standard" => "Open",
-            "Push / All-in" => "Push",
-            _ => action
-        };
+            pill.IsSelected = string.Equals(pill.Label, SelectedPosition, StringComparison.Ordinal);
+        }
+    }
 
     private void ParseCurrentRange()
     {

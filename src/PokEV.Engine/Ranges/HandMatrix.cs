@@ -22,6 +22,7 @@ public readonly record struct MatrixCell(
     public bool IsSuited => Row < Col;
     public bool IsOffsuit => Row > Col;
     public bool IsSelected => ActiveCombos > 0;
+    public double HandFrequency => ActiveCombos > 0 ? Math.Clamp(TotalWeight / ActiveCombos, 0.0, 1.0) : 0.0;
 }
 
 /// <summary>

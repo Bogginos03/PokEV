@@ -24,6 +24,8 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel();
         DataContext = _viewModel;
         PreviewMouseLeftButtonUp += (_, _) => EndCategoryDrag();
+        _viewModel.Postflop.MatrixController.OpenLibraryRequested += _ => OpenFlopELibraryDialog();
+        _viewModel.PlayerLibraryRequested += OpenPlayerLibraryDialog;
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -39,13 +41,6 @@ public partial class MainWindow : Window
             FlopBottomRow.Height = GridLength.Auto;
             Grid.SetRow(FlopRightPanel, 2);
             Grid.SetColumn(FlopRightPanel, 0);
-
-            EquitGapCol.Width = new GridLength(0);
-            EquitRightCol.Width = new GridLength(0);
-            EquitRowGap.Height = new GridLength(12);
-            EquitBottomRow.Height = GridLength.Auto;
-            Grid.SetRow(EquitRightPanel, 2);
-            Grid.SetColumn(EquitRightPanel, 0);
         }
         else
         {
@@ -55,13 +50,6 @@ public partial class MainWindow : Window
             FlopBottomRow.Height = new GridLength(0);
             Grid.SetRow(FlopRightPanel, 0);
             Grid.SetColumn(FlopRightPanel, 2);
-
-            EquitGapCol.Width = new GridLength(14);
-            EquitRightCol.Width = new GridLength(1, GridUnitType.Star);
-            EquitRowGap.Height = new GridLength(0);
-            EquitBottomRow.Height = new GridLength(0);
-            Grid.SetRow(EquitRightPanel, 0);
-            Grid.SetColumn(EquitRightPanel, 2);
         }
 
         UpdatePieChartMatchedHeight();
@@ -119,6 +107,30 @@ public partial class MainWindow : Window
             return;
         }
 
+        Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) &&
+            (_viewModel.IsFlopEMode || _viewModel.IsEquitEMode))
+        {
+            Suit? suit = actualKey switch
+            {
+                Key.S => Suit.Spades,
+                Key.C => Suit.Clubs,
+                Key.H => Suit.Hearts,
+                Key.D => Suit.Diamonds,
+                _ => null
+            };
+
+            if (suit is Suit targetSuit)
+            {
+                var targetMatrix = _viewModel.IsFlopEMode
+                    ? _viewModel.Postflop.MatrixController
+                    : _viewModel.ActivePlayerMatrix;
+                targetMatrix.ToggleSuitBrush(targetSuit);
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             if (e.Key == Key.Z)
@@ -139,8 +151,26 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.P:
-                _viewModel.IsEquitEMode = !_viewModel.IsEquitEMode;
+                _viewModel.HandlePShortcut();
                 e.Handled = true;
+                break;
+
+            case Key.A:
+                if (_viewModel.IsFlopEMode && _viewModel.Postflop.IsCategoryIsolated)
+                {
+                    _viewModel.Postflop.ClearCategoryIsolation();
+                    e.Handled = true;
+                }
+                break;
+
+            case Key.R:
+                if (_viewModel.IsFlopEMode &&
+                    _viewModel.Postflop.HasActiveColorFilter &&
+                    Keyboard.Modifiers == ModifierKeys.None)
+                {
+                    _viewModel.Postflop.SelectRemainingInActiveFilter();
+                    e.Handled = true;
+                }
                 break;
 
             case Key.D0:
@@ -207,12 +237,19 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetCustomMode_Click(object sender, RoutedEventArgs e)
+    private void PlayerCard_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PlayerSlotViewModel player })
+        {
+            _viewModel.SelectedPlayer = player;
+        }
+    }
+
+    private void SetPlayerRangeMode_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: PlayerSlotViewModel player })
         {
             player.IsExactHandMode = false;
-            player.SwitchToPureCustomMode();
         }
     }
 
@@ -245,16 +282,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenRangeEditorForPlayer_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: PlayerSlotViewModel player }) return;
-
-        OpenRangeEditor(player.RangeText, player.DisplayName, resultText =>
-        {
-            player.ApplyManualRangeEdit(resultText);
-        });
-    }
-
     private void OpenNewRangeEditor_Click(object sender, RoutedEventArgs e)
     {
         var target = _viewModel.SelectedPlayer;
@@ -264,6 +291,24 @@ public partial class MainWindow : Window
         OpenRangeEditor(initial, title, resultText =>
         {
             target?.ApplyManualRangeEdit(resultText);
+        });
+    }
+
+    private void OpenFlopELibraryDialog()
+    {
+        OpenRangeEditor(_viewModel.Postflop.RangeText, "Bibliothèque de Ranges · Flop-E", resultText =>
+        {
+            _viewModel.Postflop.IsExactHandMode = false;
+            _viewModel.Postflop.RangeText = resultText;
+        });
+    }
+
+    private void OpenPlayerLibraryDialog(PlayerSlotViewModel player)
+    {
+        _viewModel.SelectedPlayer = player;
+        OpenRangeEditor(player.RangeText, $"Bibliothèque de Ranges — {player.DisplayName}", resultText =>
+        {
+            player.ApplyManualRangeEdit(resultText);
         });
     }
 
@@ -277,6 +322,13 @@ public partial class MainWindow : Window
         if (accepted == true)
         {
             onApplied(editorVm.RangeText);
+        }
+
+        _viewModel.Postflop.ClearTemporarySelectionsAndRestoreOverview();
+        foreach (var p in _viewModel.Players)
+        {
+            p.Matrix.UpdateCtrlPreview(null, isCtrlDown: false);
+            p.Matrix.CancelShiftWeightCopy();
         }
     }
 
@@ -445,22 +497,23 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenPostflopDeadCardsPicker_Click(object sender, RoutedEventArgs e)
+    private void OpenPostflopMyCardsPicker_Click(object sender, RoutedEventArgs e)
     {
         Card[] current;
-        try { current = Card.ParseCards(_viewModel.Postflop.DeadCardsText); } catch { current = []; }
+        try { current = Card.ParseCards(_viewModel.Postflop.MyCardsText); } catch { current = []; }
 
-        var allocated = _viewModel.Postflop.GetAllocatedCards(excludeOwner: "Mort");
+        var allocated = _viewModel.Postflop.GetAllocatedCards(excludeOwner: "Hero");
         var pickerVm = new UnifiedCardPickerViewModel(
-            "Sélectionner les cartes mortes · Flop-E, max 6",
-            "Mort",
-            maxCards: 6,
+            "Sélectionner mes 2 cartes · Hero Flop-E",
+            "Hero",
+            maxCards: 2,
             current,
-            allocated);
+            allocated,
+            fifoReplace: true);
 
         if (new BoardPickerWindow(pickerVm) { Owner = this }.ShowDialog() == true)
         {
-            _viewModel.Postflop.DeadCardsText = pickerVm.SelectedCardsText;
+            _viewModel.Postflop.MyCardsText = pickerVm.SelectedCardsText;
         }
     }
 
@@ -664,6 +717,15 @@ public partial class MainWindow : Window
     private void OpenShortcutsHelp_Click(object sender, RoutedEventArgs e)
     {
         new ShortcutsHelpWindow { Owner = this }.ShowDialog();
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SettingsWindow(_viewModel.CurrentSettings) { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            _viewModel.ApplySettings(dlg.ResultSettings);
+        }
     }
 
     private bool OpenPostflopExactHandPickerDialog()

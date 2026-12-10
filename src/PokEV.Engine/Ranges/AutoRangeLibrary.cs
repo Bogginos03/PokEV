@@ -60,8 +60,13 @@ public sealed class AutoRangeLibrary
         format switch
         {
             GameFormat.Expresso => [7, 14, 25],
-            _ => [10, 25, 50, 100]
+            _ => [25, 50, 100]
         };
+
+    public static IReadOnlyList<string> GetStandardPositions(GameFormat format) =>
+        format == GameFormat.Expresso
+            ? ["BTN", "SB", "BB"]
+            : ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 
     public static IReadOnlyList<string> GetPositions(GameFormat format, AutoPlayerRole role) =>
         (format, role) switch
@@ -116,6 +121,20 @@ public sealed class AutoRangeLibrary
             .FirstOrDefault();
 
         return sameKey?.Range ?? "TT+, AJs+, KQo";
+    }
+
+    /// <summary>
+    /// Resolves the standard range for a seat position without requiring a separate Action selector:
+    /// UTG/HJ/CO/BTN/SB load their standard Open Raise range, while BB loads its standard BB range.
+    /// </summary>
+    public string ResolveStandardPositionRangeText(GameFormat format, int stackBb, string position)
+    {
+        if (position.Equals("BB", StringComparison.OrdinalIgnoreCase))
+        {
+            return ResolveRangeText(format, stackBb, AutoPlayerRole.Defender, "BB", "Defend BB");
+        }
+
+        return ResolveRangeText(format, stackBb, AutoPlayerRole.Opener, position, "Open Raise Standard");
     }
 
     public static AutoRangeLibrary LoadOrCreateDefault(string filePath)

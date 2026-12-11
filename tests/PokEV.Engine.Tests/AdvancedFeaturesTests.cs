@@ -216,6 +216,23 @@ public class AdvancedFeaturesTests
         Assert.True(top558.Contains(Combo.Parse("Js3s")));
         Assert.False(top558.Contains(Combo.Parse("5s4s")));
         Assert.False(top558.Contains(Combo.Parse("7s6h")));
+
+        // Equilab 75.87% calibration (1006 combos): 85o & 52s & 43s in; 82s & J3o out
+        var top7587 = PreflopHandRanking.GetTopPercentageRange(75.87);
+        Assert.Equal(1006, top7587.Count);
+        Assert.True(top7587.Contains(Combo.Parse("8s5h")));
+        Assert.True(top7587.Contains(Combo.Parse("5s2s")));
+        Assert.True(top7587.Contains(Combo.Parse("4s3s")));
+        Assert.False(top7587.Contains(Combo.Parse("8s2s")));
+        Assert.False(top7587.Contains(Combo.Parse("Js3h")));
+
+        // Equilab 88.24% calibration (1170 combos): T2o & 94o & 54o in; 53o out
+        var top8824 = PreflopHandRanking.GetTopPercentageRange(88.24);
+        Assert.Equal(1170, top8824.Count);
+        Assert.True(top8824.Contains(Combo.Parse("Ts2h")));
+        Assert.True(top8824.Contains(Combo.Parse("9s4h")));
+        Assert.True(top8824.Contains(Combo.Parse("5s4h")));
+        Assert.False(top8824.Contains(Combo.Parse("5s3h")));
     }
 
     [Fact]

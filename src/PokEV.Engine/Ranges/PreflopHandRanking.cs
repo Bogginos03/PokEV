@@ -14,22 +14,22 @@ public static class PreflopHandRanking
     /// </summary>
     public static IReadOnlyList<string> Ordered169 { get; } =
     [
-        "AA", "KK", "QQ", "JJ", "TT", "AKs", "99", "AQs", "AJs", "AKo",
-        "KQs", "88", "ATs", "AQo", "KJs", "QJs", "KTs", "KQo", "AJo", "QTs",
-        "A9s", "77", "JTs", "ATo", "KJo", "A8s", "K9s", "QJo", "KTo", "A7s",
-        "Q9s", "A5s", "66", "J9s", "QTo", "A9o", "T9s", "A6s", "A4s", "JTo",
-        "K8s", "A3s", "K7s", "A8o", "Q8s", "K9o", "A2s", "K6s", "J8s", "T8s",
-        "A7o", "55", "Q9o", "98s", "K5s", "A5o", "J9o", "K4s", "T9o", "Q7s",
-        "A6o", "A4o", "Q6s", "K8o", "J7s", "T7s", "K3s", "97s", "87s", "K7o",
-        "44", "Q8o", "A3o", "Q5s", "K2s", "J8o", "Q4s", "A2o", "J6s", "T8o",
-        "K6o", "98o", "76s", "T6s", "86s", "Q3s", "96s", "J5s", "K5o", "Q2s",
-        "33", "Q7o", "J4s", "65s", "J7o", "T7o", "75s", "K4o", "J3s", "T5s",
-        "Q6o", "85s", "97o", "95s", "87o", "K3o", "J2s", "T4s", "54s", "Q5o",
-        "K2o", "64s", "T3s", "22", "74s", "Q4o", "T2s", "84s", "76o", "94s",
-        "J6o", "86o", "T6o", "53s", "96o", "93s", "Q3o", "J5o", "63s", "43s",
-        "92s", "Q2o", "73s", "83s", "J4o", "65o", "75o", "52s", "82s", "J3o",
-        "95o", "T5o", "85o", "42s", "T4o", "54o", "62s", "72s", "J2o", "32s",
-        "64o", "T3o", "74o", "T2o", "84o", "94o", "53o", "93o", "63o", "43o",
+        "AA", "KK", "QQ", "JJ", "TT", "AKs", "99", "AQs", "AKo", "AJs",
+        "KQs", "88", "ATs", "AQo", "KJs", "QJs", "KTs", "AJo", "KQo", "77",
+        "A9s", "QTs", "ATo", "JTs", "KJo", "A8s", "K9s", "KTo", "A7s", "QJo",
+        "Q9s", "A5s", "66", "QTo", "A6s", "J9s", "A9o", "T9s", "A4s", "JTo",
+        "K8s", "A3s", "A8o", "K7s", "Q8s", "K9o", "A2s", "J8s", "55", "A7o",
+        "K6s", "T8s", "98s", "Q9o", "K5s", "J9o", "A5o", "Q7s", "T9o", "K4s",
+        "A6o", "K8o", "Q6s", "A4o", "J7s", "T7s", "K3s", "97s", "87s", "44",
+        "A3o", "Q5s", "K7o", "K2s", "Q8o", "A2o", "J8o", "Q4s", "J6s", "T8o",
+        "K6o", "76s", "86s", "96s", "T6s", "98o", "Q3s", "J5s", "Q2s", "K5o",
+        "33", "J4s", "Q7o", "65s", "75s", "K4o", "J7o", "T7o", "Q6o", "85s",
+        "T5s", "J3s", "95s", "87o", "97o", "54s", "K3o", "T4s", "J2s", "Q5o",
+        "T3s", "K2o", "64s", "74s", "22", "76o", "Q4o", "T2s", "84s", "J6o",
+        "94s", "T6o", "86o", "53s", "96o", "Q3o", "93s", "J5o", "63s", "43s",
+        "J4o", "92s", "Q2o", "73s", "75o", "83s", "65o", "52s", "85o", "82s",
+        "T5o", "J3o", "95o", "42s", "54o", "62s", "T4o", "J2o", "72s", "64o",
+        "T3o", "32s", "74o", "T2o", "84o", "94o", "53o", "93o", "63o", "43o",
         "92o", "73o", "83o", "52o", "82o", "62o", "42o", "72o", "32o"
     ];
 

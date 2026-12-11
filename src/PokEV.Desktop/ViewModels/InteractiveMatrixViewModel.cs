@@ -274,10 +274,15 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         get => _strengthMinPercent;
         set
         {
-            double clamped = Math.Clamp(Math.Round(value, 1), 0.0, StrengthMaxPercent);
-            if (SetProperty(ref _strengthMinPercent, clamped) && !_suppressSliderCallback && !IsReadOnlyOverlay)
+            double clamped = Math.Clamp(Math.Round(value, 2), 0.0, StrengthMaxPercent);
+            if (SetProperty(ref _strengthMinPercent, clamped))
             {
-                ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
+                OnPropertyChanged(nameof(StrengthMinInputText));
+                OnPropertyChanged(nameof(SliderSummaryText));
+                if (!_suppressSliderCallback && !IsReadOnlyOverlay)
+                {
+                    ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
+                }
             }
         }
     }
@@ -287,16 +292,73 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         get => _strengthMaxPercent;
         set
         {
-            double clamped = Math.Clamp(Math.Round(value, 1), StrengthMinPercent, 100.0);
-            if (SetProperty(ref _strengthMaxPercent, clamped) && !_suppressSliderCallback && !IsReadOnlyOverlay)
+            double clamped = Math.Clamp(Math.Round(value, 2), StrengthMinPercent, 100.0);
+            if (SetProperty(ref _strengthMaxPercent, clamped))
             {
-                ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
+                OnPropertyChanged(nameof(StrengthMaxInputText));
+                OnPropertyChanged(nameof(SliderSummaryText));
+                if (!_suppressSliderCallback && !IsReadOnlyOverlay)
+                {
+                    ApplyStrengthInterval(_strengthMinPercent, _strengthMaxPercent);
+                }
             }
         }
     }
 
+    public string StrengthMinInputText
+    {
+        get => _strengthMinPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        set
+        {
+            if (TryParsePercentInput(value, out double parsed))
+            {
+                double clampedMin = Math.Clamp(Math.Round(parsed, 2), 0.0, 100.0);
+                if (clampedMin > _strengthMaxPercent)
+                {
+                    _strengthMaxPercent = clampedMin;
+                    OnPropertyChanged(nameof(StrengthMaxPercent));
+                    OnPropertyChanged(nameof(StrengthMaxInputText));
+                }
+
+                StrengthMinPercent = clampedMin;
+            }
+
+            OnPropertyChanged(nameof(StrengthMinInputText));
+        }
+    }
+
+    public string StrengthMaxInputText
+    {
+        get => _strengthMaxPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        set
+        {
+            if (TryParsePercentInput(value, out double parsed))
+            {
+                double clampedMax = Math.Clamp(Math.Round(parsed, 2), 0.0, 100.0);
+                if (clampedMax < _strengthMinPercent)
+                {
+                    _strengthMinPercent = clampedMax;
+                    OnPropertyChanged(nameof(StrengthMinPercent));
+                    OnPropertyChanged(nameof(StrengthMinInputText));
+                }
+
+                StrengthMaxPercent = clampedMax;
+            }
+
+            OnPropertyChanged(nameof(StrengthMaxInputText));
+        }
+    }
+
+    private static bool TryParsePercentInput(string? raw, out double value)
+    {
+        string normalized = (raw ?? string.Empty).Replace("%", string.Empty, StringComparison.Ordinal).Replace(',', '.').Trim();
+        return double.TryParse(normalized, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
+    }
+
     public string SliderSummaryText =>
         $"{PercentageFormatter.Format(StrengthMinPercent, spaceBeforePercent: false)}–{PercentageFormatter.Format(StrengthMaxPercent, spaceBeforePercent: false)} · {_currentRange.Count:N0} c.";
+
+    public string SliderCombosText => $"· {_currentRange.Count:N0} c.";
 
     public void AttachEditorTarget(Action<string>? onRangeEdited)
     {
@@ -332,11 +394,14 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
     public void SetInitialStrengthInterval(double minPercent, double maxPercent)
     {
         _suppressSliderCallback = true;
-        _strengthMinPercent = Math.Clamp(Math.Round(minPercent, 1), 0.0, 100.0);
-        _strengthMaxPercent = Math.Clamp(Math.Round(maxPercent, 1), _strengthMinPercent, 100.0);
+        _strengthMinPercent = Math.Clamp(Math.Round(minPercent, 2), 0.0, 100.0);
+        _strengthMaxPercent = Math.Clamp(Math.Round(maxPercent, 2), _strengthMinPercent, 100.0);
         OnPropertyChanged(nameof(StrengthMinPercent));
         OnPropertyChanged(nameof(StrengthMaxPercent));
+        OnPropertyChanged(nameof(StrengthMinInputText));
+        OnPropertyChanged(nameof(StrengthMaxInputText));
         OnPropertyChanged(nameof(SliderSummaryText));
+        OnPropertyChanged(nameof(SliderCombosText));
         _suppressSliderCallback = false;
     }
 
@@ -885,13 +950,16 @@ public sealed class InteractiveMatrixViewModel : ObservableObject
         {
             _suppressSliderCallback = true;
             _strengthMinPercent = 0.0;
-            _strengthMaxPercent = Math.Round(basePct, 1);
+            _strengthMaxPercent = Math.Round(basePct, 2);
             OnPropertyChanged(nameof(StrengthMinPercent));
             OnPropertyChanged(nameof(StrengthMaxPercent));
+            OnPropertyChanged(nameof(StrengthMinInputText));
+            OnPropertyChanged(nameof(StrengthMaxInputText));
             _suppressSliderCallback = false;
         }
 
         OnPropertyChanged(nameof(SliderSummaryText));
+        OnPropertyChanged(nameof(SliderCombosText));
     }
 
     private void PushUndo(string snapshot)

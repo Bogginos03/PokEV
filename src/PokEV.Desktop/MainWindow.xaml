@@ -1136,7 +1136,7 @@
                     <!-- Right Flop-E Panel: Editable 13x13 Matrix + Pie Chart Aligned to Lowest Left Card -->
                     <Border x:Name="FlopRightPanel" Grid.Row="0" Grid.Column="2" Style="{StaticResource DashboardCard}" Padding="12" VerticalAlignment="Top">
                         <StackPanel>
-                            <controls:InteractiveMatrixControl x:Name="FlopMatrixControl" DataContext="{Binding Postflop.MatrixController}" Height="545" />
+                            <controls:InteractiveMatrixControl x:Name="FlopMatrixControl" DataContext="{Binding Postflop.MatrixController}" MinHeight="575" />
 
                             <!-- SEPARATED PIE CHART / EV & ODDS CALCULATOR BLOCK -->
                             <Border x:Name="FlopPieCard" Margin="0,8,0,0" Padding="10,8" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8">
@@ -2204,7 +2204,7 @@
                                         </StackPanel>
 
                                         <!-- Row 4: Merged 13x13 Interactive Matrix -->
-                                        <controls:InteractiveMatrixControl Grid.Row="4" DataContext="{Binding Matrix}" Height="515" />
+                                        <controls:InteractiveMatrixControl Grid.Row="4" DataContext="{Binding Matrix}" MinHeight="585" />
 
                                         <!-- Row 5: Range Text Box + Copy Button BELOW Matrix -->
                                         <Grid Grid.Row="5" Margin="0,8,0,0">
@@ -2376,17 +2376,18 @@
                         </Grid>
                     </Border>
 
-                    <!-- SUB-VIEW 1: QUIZ -->
-                    <Grid Visibility="{Binding Training.IsQuizSubView, Converter={StaticResource BoolToVis}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.18*" />
-                            <ColumnDefinition Width="14" />
-                            <ColumnDefinition Width="1*" />
-                        </Grid.ColumnDefinitions>
+                    <!-- SUB-VIEW 1: QUIZ (TOP: QUESTION & CORRECTION | BOTTOM: 2 WIDE MATRICES SIDE BY SIDE) -->
+                    <StackPanel Visibility="{Binding Training.IsQuizSubView, Converter={StaticResource BoolToVis}}">
+                        <!-- Active Question Top Row: Spot & Positions Left | Slider & Immediate Correction Right -->
+                        <Grid Visibility="{Binding Training.IsQuizActive, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.15*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="1*" />
+                            </Grid.ColumnDefinitions>
 
-                        <!-- Left Column: Active Question / Summary -->
-                        <StackPanel Grid.Column="0">
-                            <Border Style="{StaticResource DashboardCard}" Padding="16" Visibility="{Binding Training.IsQuizActive, Converter={StaticResource BoolToVis}}">
+                            <!-- Top-Left: Spot, Positions, Visual Cards, Question -->
+                            <Border Grid.Column="0" Style="{StaticResource DashboardCard}" Padding="16">
                                 <StackPanel>
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBlock Text="{Binding Training.SpotTitle}" FontSize="16" FontWeight="Bold" Foreground="#0F172A" />
@@ -2429,7 +2430,7 @@
                                     </Grid>
 
                                     <!-- Visual Cards: Preflop Badge or Flop Cards + Hero Exact Cards -->
-                                    <WrapPanel Margin="0,0,0,14" Orientation="Horizontal">
+                                    <WrapPanel Margin="0,0,0,12" Orientation="Horizontal">
                                         <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,12,6"
                                                 Visibility="{Binding Training.IsPreflopSpot, Converter={StaticResource BoolToVis}}">
                                             <StackPanel VerticalAlignment="Center">
@@ -2459,44 +2460,6 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-
-                                                <!-- 5th Row: Persistent Editable Custom Sizing for What-If Testing -->
-                                                <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#FAFAF9" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Postflop.CustomComparisonIsBestLine}" Value="True">
-                                                                    <Setter Property="Background" Value="#ECFDF5" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="46" />
-                                                            <ColumnDefinition Width="46" />
-                                                            <ColumnDefinition Width="48" />
-                                                            <ColumnDefinition Width="48" />
-                                                            <ColumnDefinition Width="62" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,2.5">
-                                                            <TextBox Text="{Binding Postflop.CustomComparisonSizingText, UpdateSourceTrigger=PropertyChanged}"
-                                                                     Width="40" Padding="3,1" FontSize="10" FontFamily="Consolas" TextAlignment="Right"
-                                                                     VerticalAlignment="Center"
-                                                                     ToolTip="Saisissez un sizing libre pour tester vos idées" />
-                                                            <TextBlock Text="{Binding Postflop.CustomComparisonUnitSuffix}"
-                                                                       FontSize="9.5" FontWeight="SemiBold" Foreground="#475569"
-                                                                       VerticalAlignment="Center" Margin="4,0,0,0" />
-                                                        </StackPanel>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Postflop.CustomComparisonFoldText}" FontSize="9.5" Foreground="#047857" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="2" Text="{Binding Postflop.CustomComparisonCallText}" FontSize="9.5" Foreground="#1D4ED8" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="3" Text="{Binding Postflop.CustomComparisonEqVsCallText}" FontSize="9.5" Foreground="#334155" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="4" Text="{Binding Postflop.CustomComparisonPaidBetterText}" FontSize="9.5" Foreground="#C2410C" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="5" Text="{Binding Postflop.CustomComparisonEvText}" FontSize="10" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0,6,0" />
-                                                    </Grid>
-                                                </Border>
                                             </StackPanel>
                                         </Border>
 
@@ -2521,246 +2484,216 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-
-                                                <!-- 5th Row: Persistent Editable Custom Sizing for What-If Testing -->
-                                                <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#FAFAF9" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Postflop.CustomComparisonIsBestLine}" Value="True">
-                                                                    <Setter Property="Background" Value="#ECFDF5" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="46" />
-                                                            <ColumnDefinition Width="46" />
-                                                            <ColumnDefinition Width="48" />
-                                                            <ColumnDefinition Width="48" />
-                                                            <ColumnDefinition Width="62" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,2.5">
-                                                            <TextBox Text="{Binding Postflop.CustomComparisonSizingText, UpdateSourceTrigger=PropertyChanged}"
-                                                                     Width="40" Padding="3,1" FontSize="10" FontFamily="Consolas" TextAlignment="Right"
-                                                                     VerticalAlignment="Center"
-                                                                     ToolTip="Saisissez un sizing libre pour tester vos idées" />
-                                                            <TextBlock Text="{Binding Postflop.CustomComparisonUnitSuffix}"
-                                                                       FontSize="9.5" FontWeight="SemiBold" Foreground="#475569"
-                                                                       VerticalAlignment="Center" Margin="4,0,0,0" />
-                                                        </StackPanel>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Postflop.CustomComparisonFoldText}" FontSize="9.5" Foreground="#047857" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="2" Text="{Binding Postflop.CustomComparisonCallText}" FontSize="9.5" Foreground="#1D4ED8" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="3" Text="{Binding Postflop.CustomComparisonEqVsCallText}" FontSize="9.5" Foreground="#334155" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="4" Text="{Binding Postflop.CustomComparisonPaidBetterText}" FontSize="9.5" Foreground="#C2410C" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0" />
-                                                        <TextBlock Grid.Column="5" Text="{Binding Postflop.CustomComparisonEvText}" FontSize="10" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" TextAlignment="Right" Padding="2,0,6,0" />
-                                                    </Grid>
-                                                </Border>
                                             </StackPanel>
                                         </Border>
                                     </WrapPanel>
 
                                     <!-- Question Prompt -->
-                                    <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                                    <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12,10">
                                         <TextBlock Text="{Binding Training.QuestionPrompt}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap" />
                                     </Border>
+                                </StackPanel>
+                            </Border>
 
-                                    <!-- Estimation Slider & Validate -->
-                                    <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,6">
-                                                <TextBlock Text="Votre estimation :" FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center" />
-                                                <Border DockPanel.Dock="Right" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="10,3" HorizontalAlignment="Right">
-                                                    <TextBlock Text="{Binding Training.EstimatedPercentText}" FontSize="15" FontWeight="Bold" Foreground="#1D4ED8" />
-                                                </Border>
-                                            </DockPanel>
+                            <!-- Top-Right: Estimation Slider + Validation + Immediate Correction -->
+                            <StackPanel Grid.Column="2">
+                                <Border Style="{StaticResource DashboardCard}" Padding="16" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock Text="Votre estimation :" FontSize="13" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center" />
+                                            <Border DockPanel.Dock="Right" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="10,3" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding Training.EstimatedPercentText}" FontSize="15.5" FontWeight="Bold" Foreground="#1D4ED8" />
+                                            </Border>
+                                        </DockPanel>
 
-                                            <Slider Minimum="0"
-                                                    Maximum="100"
-                                                    TickFrequency="0.5"
-                                                    IsSnapToTickEnabled="True"
-                                                    Value="{Binding Training.EstimatedPercent, Mode=TwoWay}"
-                                                    IsEnabled="{Binding Training.CanSubmitAnswer}"
-                                                    Margin="0,2,0,12" />
+                                        <Slider Minimum="0"
+                                                Maximum="100"
+                                                TickFrequency="0.5"
+                                                IsSnapToTickEnabled="True"
+                                                Value="{Binding Training.EstimatedPercent, Mode=TwoWay}"
+                                                IsEnabled="{Binding Training.CanSubmitAnswer}"
+                                                Margin="0,2,0,14" />
 
-                                            <StackPanel Orientation="Horizontal">
-                                                <Button Command="{Binding Training.SubmitAnswerCommand}"
-                                                        Content="Valider la réponse"
-                                                        Padding="16,8"
-                                                        Margin="0,0,8,0">
-                                                    <Button.Style>
-                                                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Training.IsAnswerSubmitted}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Button.Style>
-                                                </Button>
-                                                <Button Style="{StaticResource PrimaryButton}"
-                                                        Command="{Binding Training.NextQuestionCommand}"
-                                                        Content="{Binding Training.NextButtonText}"
-                                                        Padding="16,8"
-                                                        Visibility="{Binding Training.IsAnswerSubmitted, Converter={StaticResource BoolToVis}}" />
-                                            </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Command="{Binding Training.SubmitAnswerCommand}"
+                                                    Content="Valider la réponse"
+                                                    Padding="16,8"
+                                                    Margin="0,0,8,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Training.IsAnswerSubmitted}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button Style="{StaticResource PrimaryButton}"
+                                                    Command="{Binding Training.NextQuestionCommand}"
+                                                    Content="{Binding Training.NextButtonText}"
+                                                    Padding="16,8"
+                                                    Visibility="{Binding Training.IsAnswerSubmitted, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
-                                    </Border>
+                                    </StackPanel>
+                                </Border>
 
-                                    <!-- Clean Immediate Correction Block (No d = floor, 1.5x score & severity color coding) -->
+                                <!-- Clean Immediate Correction Block -->
+                                <Border Style="{StaticResource DashboardCard}"
+                                        Background="#F8FAFC"
+                                        Padding="14"
+                                        Visibility="{Binding Training.IsAnswerSubmitted, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,10">
+                                            <Border DockPanel.Dock="Right"
+                                                    Background="{Binding Training.SeverityBgBrush}"
+                                                    BorderBrush="{Binding Training.SeverityBorderBrush}"
+                                                    BorderThickness="1.2"
+                                                    CornerRadius="6"
+                                                    Padding="10,4">
+                                                <TextBlock Text="{Binding Training.PointsAddedText}" FontSize="13" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
+                                            </Border>
+                                            <TextBlock Text="Correction immédiate" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
+                                        </DockPanel>
+
+                                        <WrapPanel Margin="0,0,0,8" Orientation="Horizontal">
+                                            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,8,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="VALEUR RÉELLE" FontSize="9.5" FontWeight="Bold" Foreground="#047857" />
+                                                    <TextBlock Text="{Binding Training.ActualPercentText}" FontSize="15.5" FontWeight="Bold" Foreground="#065F46" />
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,8,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="VALEUR ESTIMÉE" FontSize="9.5" FontWeight="Bold" Foreground="#1D4ED8" />
+                                                    <TextBlock Text="{Binding Training.SubmittedGuessText}" FontSize="15.5" FontWeight="Bold" Foreground="#1E3A8A" />
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border Background="{Binding Training.SeverityBgBrush}"
+                                                    BorderBrush="{Binding Training.SeverityBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="10,6"
+                                                    Margin="0,0,8,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="ÉCART" FontSize="9.5" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
+                                                    <TextBlock Text="{Binding Training.ErrorPointsText}" FontSize="15.5" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </WrapPanel>
+
+                                        <TextBlock Text="Écart &lt; 3 % Vert · 3–6 % Jaune · 6–12 % Orange · ≥ 12 % Rouge"
+                                                   FontSize="10.5"
+                                                   Foreground="#64748B"
+                                                   Margin="0,0,0,6" />
+
+                                        <TextBlock Text="{Binding Training.ExplanationText}" FontSize="12" Foreground="#334155" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Bottom Wide Row: 2 Range Matrices Side-by-Side with Thicker Readable Cells -->
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding Training.IsQuizActive, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Aperçu des 2 ranges en jeu" FontSize="13" FontWeight="Bold" Foreground="#334155" Margin="2,0,0,8" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <controls:MiniMatrixControl Grid.Column="0" DataContext="{Binding Training.HeroRangeMatrix}" MinHeight="435" />
+
+                                <Grid Grid.Column="2">
+                                    <controls:MiniMatrixControl DataContext="{Binding Training.VillainRangeMatrix}" MinHeight="435" />
                                     <Border Background="#F8FAFC"
                                             BorderBrush="#CBD5E1"
                                             BorderThickness="1"
-                                            CornerRadius="8"
-                                            Padding="12"
-                                            Visibility="{Binding Training.IsAnswerSubmitted, Converter={StaticResource BoolToVis}}">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <Border DockPanel.Dock="Right"
-                                                        Background="{Binding Training.SeverityBgBrush}"
-                                                        BorderBrush="{Binding Training.SeverityBorderBrush}"
-                                                        BorderThickness="1.2"
-                                                        CornerRadius="6"
-                                                        Padding="10,4">
-                                                    <TextBlock Text="{Binding Training.PointsAddedText}" FontSize="13" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
-                                                </Border>
-                                                <TextBlock Text="Correction immédiate" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
-                                            </DockPanel>
-
-                                            <WrapPanel Margin="0,0,0,8" Orientation="Horizontal">
-                                                <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,8,6">
-                                                    <StackPanel>
-                                                        <TextBlock Text="VALEUR RÉELLE" FontSize="9.5" FontWeight="Bold" Foreground="#047857" />
-                                                        <TextBlock Text="{Binding Training.ActualPercentText}" FontSize="15.5" FontWeight="Bold" Foreground="#065F46" />
-                                                    </StackPanel>
-                                                </Border>
-
-                                                <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,8,6">
-                                                    <StackPanel>
-                                                        <TextBlock Text="VALEUR ESTIMÉE" FontSize="9.5" FontWeight="Bold" Foreground="#1D4ED8" />
-                                                        <TextBlock Text="{Binding Training.SubmittedGuessText}" FontSize="15.5" FontWeight="Bold" Foreground="#1E3A8A" />
-                                                    </StackPanel>
-                                                </Border>
-
-                                                <Border Background="{Binding Training.SeverityBgBrush}"
-                                                        BorderBrush="{Binding Training.SeverityBorderBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="6"
-                                                        Padding="10,6"
-                                                        Margin="0,0,8,6">
-                                                    <StackPanel>
-                                                        <TextBlock Text="ÉCART" FontSize="9.5" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
-                                                        <TextBlock Text="{Binding Training.ErrorPointsText}" FontSize="15.5" FontWeight="Bold" Foreground="{Binding Training.SeverityTextBrush}" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </WrapPanel>
-
-                                            <TextBlock Text="Écart &lt; 3 % Vert · 3–6 % Jaune · 6–12 % Orange · ≥ 12 % Rouge"
-                                                       FontSize="10.5"
-                                                       Foreground="#64748B"
-                                                       Margin="0,0,0,6" />
-
-                                            <TextBlock Text="{Binding Training.ExplanationText}" FontSize="12" Foreground="#334155" TextWrapping="Wrap" />
+                                            CornerRadius="10"
+                                            Opacity="0.96"
+                                            Visibility="{Binding Training.IsSecondaryMatrixLocked, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+                                            <TextBlock Text="Combos qui touchent la cible" FontSize="13.5" FontWeight="Bold" Foreground="#334155" HorizontalAlignment="Center" />
+                                            <TextBlock Text="Révélé automatiquement après validation" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,4,0,0" />
                                         </StackPanel>
                                     </Border>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Session Summary Card -->
-                            <Border Style="{StaticResource DashboardCard}" Padding="16" Visibility="{Binding Training.IsSessionComplete, Converter={StaticResource BoolToVis}}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,12">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding Training.RestartSessionCommand}" Content="Nouvelle session · 10 questions" Padding="14,8" />
-                                        <StackPanel>
-                                            <TextBlock Text="Bilan de la session · 10 questions" FontSize="17" FontWeight="Bold" Foreground="#0F172A" />
-                                            <TextBlock Text="{Binding Training.FinalRatingText}" FontSize="12.5" Foreground="#059669" FontWeight="SemiBold" Margin="0,2,0,0" />
-                                        </StackPanel>
-                                    </DockPanel>
-
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="10" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Background="#F5F3FF" BorderBrush="#DDD6FE" BorderThickness="1" CornerRadius="8" Padding="12">
-                                            <StackPanel>
-                                                <TextBlock Text="SCORE FINAL" FontSize="10" FontWeight="Bold" Foreground="#6D28D9" />
-                                                <TextBlock Text="{Binding Training.TotalScoreText}" FontSize="22" FontWeight="Bold" Foreground="#4C1D95" Margin="0,2,0,0" />
-                                                <TextBlock Text="Plus proche de 0 = meilleur" FontSize="11" Foreground="#64748B" />
-                                            </StackPanel>
-                                        </Border>
-                                        <Border Grid.Column="2" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12">
-                                            <StackPanel>
-                                                <TextBlock Text="ÉCART MOYEN" FontSize="10" FontWeight="Bold" Foreground="#1D4ED8" />
-                                                <TextBlock Text="{Binding Training.AverageErrorText}" FontSize="22" FontWeight="Bold" Foreground="#1E3A8A" Margin="0,2,0,0" />
-                                                <TextBlock Text="Moyenne sur 10 questions" FontSize="11" Foreground="#64748B" />
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
-
-                                    <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl ItemsSource="{Binding Training.History}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,0,0,5">
-                                                        <DockPanel LastChildFill="True">
-                                                            <Border DockPanel.Dock="Right"
-                                                                    Background="{Binding BadgeBgBrush}"
-                                                                    BorderBrush="{Binding BadgeBorderBrush}"
-                                                                    BorderThickness="1"
-                                                                    CornerRadius="5"
-                                                                    Padding="8,3"
-                                                                    Margin="8,0,0,0"
-                                                                    VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding PointsAddedText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding BadgeTextBrush}" />
-                                                            </Border>
-                                                            <StackPanel>
-                                                                <TextBlock Text="{Binding SpotSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" />
-                                                                <TextBlock FontSize="11" Foreground="#475569" Margin="0,2,0,0">
-                                                                    <Run Text="Estimé : " />
-                                                                    <Run Text="{Binding UserGuessText, Mode=OneWay}" FontWeight="SemiBold" />
-                                                                    <Run Text=" · Réel : " />
-                                                                    <Run Text="{Binding ActualText, Mode=OneWay}" FontWeight="SemiBold" Foreground="#059669" />
-                                                                    <Run Text=" · Écart : " />
-                                                                    <Run Text="{Binding ErrorText, Mode=OneWay}" FontWeight="SemiBold" />
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                        </DockPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Right Column: 2 Compact Range Mini-Matrices -->
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Aperçu des 2 ranges en jeu" FontSize="12.5" FontWeight="Bold" Foreground="#334155" Margin="2,0,0,8" />
-
-                            <controls:MiniMatrixControl DataContext="{Binding Training.HeroRangeMatrix}" Margin="0,0,0,10" />
-
-                            <Grid>
-                                <controls:MiniMatrixControl DataContext="{Binding Training.VillainRangeMatrix}" />
-                                <Border Background="#F8FAFC"
-                                        BorderBrush="#CBD5E1"
-                                        BorderThickness="1"
-                                        CornerRadius="10"
-                                        Opacity="0.96"
-                                        Visibility="{Binding Training.IsSecondaryMatrixLocked, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
-                                        <TextBlock Text="Combos qui touchent la cible" FontSize="13" FontWeight="Bold" Foreground="#334155" HorizontalAlignment="Center" />
-                                        <TextBlock Text="Révélé automatiquement après validation" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                                    </StackPanel>
-                                </Border>
+                                </Grid>
                             </Grid>
                         </StackPanel>
-                    </Grid>
+
+                        <!-- Session Summary Card -->
+                        <Border Style="{StaticResource DashboardCard}" Padding="16" Visibility="{Binding Training.IsSessionComplete, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding Training.RestartSessionCommand}" Content="Nouvelle session · 10 questions" Padding="14,8" />
+                                    <StackPanel>
+                                        <TextBlock Text="Bilan de la session · 10 questions" FontSize="17" FontWeight="Bold" Foreground="#0F172A" />
+                                        <TextBlock Text="{Binding Training.FinalRatingText}" FontSize="12.5" Foreground="#059669" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Background="#F5F3FF" BorderBrush="#DDD6FE" BorderThickness="1" CornerRadius="8" Padding="12">
+                                        <StackPanel>
+                                            <TextBlock Text="SCORE FINAL" FontSize="10" FontWeight="Bold" Foreground="#6D28D9" />
+                                            <TextBlock Text="{Binding Training.TotalScoreText}" FontSize="22" FontWeight="Bold" Foreground="#4C1D95" Margin="0,2,0,0" />
+                                            <TextBlock Text="Plus proche de 0 = meilleur" FontSize="11" Foreground="#64748B" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="12">
+                                        <StackPanel>
+                                            <TextBlock Text="ÉCART MOYEN" FontSize="10" FontWeight="Bold" Foreground="#1D4ED8" />
+                                            <TextBlock Text="{Binding Training.AverageErrorText}" FontSize="22" FontWeight="Bold" Foreground="#1E3A8A" Margin="0,2,0,0" />
+                                            <TextBlock Text="Moyenne sur 10 questions" FontSize="11" Foreground="#64748B" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Training.History}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,0,0,5">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Border DockPanel.Dock="Right"
+                                                                Background="{Binding BadgeBgBrush}"
+                                                                BorderBrush="{Binding BadgeBorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="5"
+                                                                Padding="8,3"
+                                                                Margin="8,0,0,0"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding PointsAddedText}" FontSize="11.5" FontWeight="Bold" Foreground="{Binding BadgeTextBrush}" />
+                                                        </Border>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding SpotSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" />
+                                                            <TextBlock FontSize="11" Foreground="#475569" Margin="0,2,0,0">
+                                                                <Run Text="Estimé : " />
+                                                                <Run Text="{Binding UserGuessText, Mode=OneWay}" FontWeight="SemiBold" />
+                                                                <Run Text=" · Réel : " />
+                                                                <Run Text="{Binding ActualText, Mode=OneWay}" FontWeight="SemiBold" Foreground="#059669" />
+                                                                <Run Text=" · Écart : " />
+                                                                <Run Text="{Binding ErrorText, Mode=OneWay}" FontWeight="SemiBold" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
                     <!-- SUB-VIEW 2: PERFORMANCE & EVOLUTION CHART -->
                     <StackPanel Visibility="{Binding Training.IsPerformanceView, Converter={StaticResource BoolToVis}}">

@@ -505,4 +505,22 @@ public partial class InteractiveMatrixControl : UserControl
         Canvas.SetLeft(CtrlCursorVisual, pos.X - 14.0);
         Canvas.SetTop(CtrlCursorVisual, pos.Y - 14.0);
     }
+
+    private void StrengthInput_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox tb)
+        {
+            tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            Keyboard.ClearFocus();
+            e.Handled = true;
+        }
+    }
+
+    private void StrengthInput_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox tb)
+        {
+            tb.SelectAll();
+        }
+    }
 }

@@ -970,6 +970,10 @@
                                                 </ToggleButton.Template>
                                             </ToggleButton>
 
+                                            <Button Content="🔥 Hotness" Click="OpenHotness_Click" Margin="0,0,4,3" Padding="6,2.5" FontSize="10.5"
+                                                    Style="{StaticResource ChipButton}"
+                                                    ToolTip="Hotness : comment la range Vilain restante touche le board (catégories, % et combos, heatmap) · raccourci H" />
+
                                             <Button Content="Range DNA" Command="{Binding Postflop.ShowRangeDnaCommand}" Margin="0,0,4,3"
                                                     ToolTip="Afficher ou masquer la boîte Range DNA">
                                                 <Button.Style>
@@ -1686,6 +1690,52 @@
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
+
+                                        <!-- EV Bet breakdown: fold equity, value, value cut, equity denial -->
+                                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,8"
+                                                Visibility="{Binding Postflop.HasEvBreakdown, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel>
+                                                <TextBlock Text="DÉCOMPOSITION DE L'EV DU BET" FontSize="8.5" FontWeight="Bold" Foreground="#475569" Margin="0,0,0,3" />
+                                                <ItemsControl ItemsSource="{Binding Postflop.EvBreakdownRows}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,1" ToolTip="{Binding Hint}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#334155" TextTrimming="CharacterEllipsis">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsTotal}" Value="True">
+                                                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBlock Grid.Column="1" Text="{Binding ValueText}" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Margin="8,0,0,0">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground" Value="#047857" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsCost}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="#B91C1C" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsTotal}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="#0F172A" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
 
                                         <!-- Villain 3x Raise Response Summary (FirstToAct when any group Raises) -->
                                         <Border Background="#F5F3FF" BorderBrush="#DDD6FE" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,8"

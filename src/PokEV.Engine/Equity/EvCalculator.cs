@@ -46,7 +46,29 @@ public readonly record struct EvCalculationSummary(
     double VillainRaiseTotalBb = 0.0,
     double RequiredRaiseCallEquityPercent = 0.0,
     bool ShouldCallVillainRaise = false,
-    double CallRaiseEvBb = 0.0);
+    double CallRaiseEvBb = 0.0,
+    EvBreakdown? Breakdown = null);
+
+/// <summary>
+/// Exact decomposition of EV(bet) in bb; the five components always sum to <see cref="TotalEvBb"/>.
+/// Costs (value cut, equity denial) are negative numbers.
+/// </summary>
+public sealed record EvBreakdown(
+    double BetBb,
+    double FoldEquityBb,
+    double PotEquityBb,
+    double ValueBb,
+    double ValueCutBb,
+    double EquityDenialBb,
+    double TotalEvBb,
+    double CheckEvBb,
+    double FoldPercent,
+    double CallPercent,
+    double RaisePercent,
+    bool HeroCallsRaise)
+{
+    public double GainVsCheckBb => TotalEvBb - CheckEvBb;
+}
 
 public readonly record struct StreetPotSnapshot(
     double PotBb,
@@ -71,7 +93,8 @@ public sealed record VillainGroupEvInput(
     double PaidByBetterShare = 0.0,
     bool VillainBetsFirst = false,
     double VillainFirstBetBb = 0.0,
-    double BigBlindChips = 10.0);
+    double BigBlindChips = 10.0,
+    double RaiseFrequency = 0.0);
 
 public sealed record BettingLineEvaluation(
     string LineLabel,
@@ -87,7 +110,8 @@ public sealed record BettingLineEvaluation(
     double PaidByBetterPercent = 0.0,
     bool IsOptimalValueMax = false,
     bool IsAllIn = false,
-    double RaisePercent = 0.0);
+    double RaisePercent = 0.0,
+    EvBreakdown? Breakdown = null);
 
 public sealed record FacingVillainDecisionSummary(
     double VillainBetFrequencyPercent,
@@ -134,7 +158,8 @@ public static class EvCalculator
         double paidByBetterPercent = 0.0,
         double raisePercent = 0.0,
         double rawEquityVsRaisePercent = 0.0,
-        double villainRaiseMultiplier = 3.0)
+        double villainRaiseMultiplier = 3.0,
+        double? rawEquityVsAllPercent = null)
     {
         double pot = Math.Max(0.0, potBb);
         double stack = Math.Max(0.0, effectiveStackBb);
@@ -182,7 +207,11 @@ public static class EvCalculator
             ? (toCallRaise <= 1e-9 ? evCallRaise : Math.Max(-effectiveBet, evCallRaise))
             : 0.0;
 
-        double betEvBb = (foldPct / 100.0 * pot) + (callPct / 100.0 * evWhenCalled) + (raisePct / 100.0 * evVsRaise);
+        double checkEqFrac = Math.Clamp((PercentageFormatter.ClampPercent(rawEquityVsAllPercent ?? rawEqPct) / 100.0) * eqrFactor, 0.0, 1.0);
+        var breakdown = BuildBreakdown(pot, effectiveBet, foldPct, callPct, raisePct, eqFrac, raiseEqFrac, raiseTotalBb, checkEqFrac);
+        double betEvBb = breakdown.TotalEvBb;
+        System.Diagnostics.Debug.Assert(
+            Math.Abs(betEvBb - ((foldPct / 100.0 * pot) + (callPct / 100.0 * evWhenCalled) + (raisePct / 100.0 * evVsRaise))) < 1e-6);
 
         return new EvCalculationSummary(
             PotBb: pot,
@@ -205,7 +234,50 @@ public static class EvCalculator
             VillainRaiseTotalBb: raiseTotalBb,
             RequiredRaiseCallEquityPercent: reqRaiseCallPct,
             ShouldCallVillainRaise: shouldCallRaise,
-            CallRaiseEvBb: evCallRaise);
+            CallRaiseEvBb: evCallRaise,
+            Breakdown: breakdown);
+    }
+
+    /// <summary>
+    /// Splits EV(bet) into fold equity, equity on the existing pot, value, value cut and equity denial.
+    /// Percentages are 0..100, equities are realized fractions 0..1.
+    /// Villain raises to <paramref name="raiseTotalBb"/>; Hero calls the raise only when that beats folding (losing the bet).
+    /// </summary>
+    public static EvBreakdown BuildBreakdown(
+        double potBb,
+        double betBb,
+        double foldPercent,
+        double callPercent,
+        double raisePercent,
+        double eqVsCallFrac,
+        double eqVsRaiseFrac,
+        double raiseTotalBb,
+        double eqVsAllFrac)
+    {
+        double f = foldPercent / 100.0, c = callPercent / 100.0, r = raisePercent / 100.0;
+        double evCallRaise = (eqVsRaiseFrac * (potBb + raiseTotalBb)) - ((1.0 - eqVsRaiseFrac) * raiseTotalBb);
+        bool callsRaise = raiseTotalBb <= betBb + 1e-9 || evCallRaise >= -betBb;
+
+        double foldEquity = f * potBb;
+        double potEquity = (c * eqVsCallFrac + r * eqVsRaiseFrac) * potBb;
+        double value = c * eqVsCallFrac * betBb + (callsRaise ? r * eqVsRaiseFrac * raiseTotalBb : 0.0);
+        double valueCut = -(c * (1.0 - eqVsCallFrac) * betBb) - (callsRaise ? r * (1.0 - eqVsRaiseFrac) * raiseTotalBb : r * betBb);
+        // Folding to a raise gives up the equity we had in the pot: it was counted in potEquity, so remove it here.
+        double equityDenial = callsRaise ? 0.0 : -(r * eqVsRaiseFrac * potBb);
+
+        return new EvBreakdown(
+            BetBb: betBb,
+            FoldEquityBb: foldEquity,
+            PotEquityBb: potEquity,
+            ValueBb: value,
+            ValueCutBb: valueCut,
+            EquityDenialBb: equityDenial,
+            TotalEvBb: foldEquity + potEquity + value + valueCut + equityDenial,
+            CheckEvBb: eqVsAllFrac * potBb,
+            FoldPercent: foldPercent,
+            CallPercent: callPercent,
+            RaisePercent: raisePercent,
+            HeroCallsRaise: callsRaise);
     }
 
     /// <summary>
@@ -825,7 +897,8 @@ public static class EvCalculator
                 StrongAndNutsShareInCallPercent: 0.0,
                 IsBestLine: false,
                 IsValueCutRisk: false,
-                PaidByBetterPercent: PercentageFormatter.ClampPercent(allPaidBetter * 100.0));
+                PaidByBetterPercent: PercentageFormatter.ClampPercent(allPaidBetter * 100.0),
+                Breakdown: BuildBreakdown(pot, 0.0, 0.0, 100.0, 0.0, realizedAllFrac, 0.0, 0.0, realizedAllFrac));
         }
 
         double foldW = 0.0;
@@ -847,29 +920,27 @@ public static class EvCalculator
             if (reaction == VillainActionReaction.Fold)
             {
                 foldW += w;
+                continue;
             }
-            else if (reaction == VillainActionReaction.Raise)
+
+            // Auto mode: a continuing group mixes calls and raises; a manual reaction is pure.
+            double groupRaiseW = reaction == VillainActionReaction.Raise
+                ? w
+                : (g.ManualReaction == VillainActionReaction.AutoThreshold ? w * Math.Clamp(g.RaiseFrequency, 0.0, 1.0) : 0.0);
+            double groupCallW = w - groupRaiseW;
+            double paid = Math.Clamp(g.PaidByBetterShare, 0.0, 1.0);
+            if (g.PaidByBetterShare > 0.0) hasExplicitPaidByBetter = true;
+            if (g.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
             {
-                raiseW += w;
-                raiseEqWeightedSum += w * g.HeroRawEquityPercent;
-                if (g.PaidByBetterShare > 0.0) hasExplicitPaidByBetter = true;
-                paidBetterRaiseW += w * Math.Clamp(g.PaidByBetterShare, 0.0, 1.0);
-                if (g.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
-                {
-                    strongNutsNonFoldW += w;
-                }
+                strongNutsNonFoldW += w;
             }
-            else
-            {
-                callW += w;
-                callEqWeightedSum += w * g.HeroRawEquityPercent;
-                if (g.PaidByBetterShare > 0.0) hasExplicitPaidByBetter = true;
-                paidBetterCallW += w * Math.Clamp(g.PaidByBetterShare, 0.0, 1.0);
-                if (g.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
-                {
-                    strongNutsNonFoldW += w;
-                }
-            }
+
+            raiseW += groupRaiseW;
+            raiseEqWeightedSum += groupRaiseW * g.HeroRawEquityPercent;
+            paidBetterRaiseW += groupRaiseW * paid;
+            callW += groupCallW;
+            callEqWeightedSum += groupCallW * g.HeroRawEquityPercent;
+            paidBetterCallW += groupCallW * paid;
         }
 
         double foldPct = PercentageFormatter.ClampPercent(foldW / totalWeight * 100.0);
@@ -890,14 +961,12 @@ public static class EvCalculator
             ? PercentageFormatter.ClampPercent((hasExplicitPaidByBetter ? (paidBetterCallW + paidBetterRaiseW) : strongNutsNonFoldW) / continueW * 100.0)
             : 0.0;
 
-        double evIfCalled = (realizedEqVsCallFrac * (pot + bet)) - ((1.0 - realizedEqVsCallFrac) * bet);
-
         double mult = Math.Max(1.0, villainRaiseMultiplier);
         double raiseTotal = stack > 0.0 ? Math.Min(stack, bet * mult) : bet * mult;
-        double evCallRaise = (realizedEqVsRaiseFrac * (pot + raiseTotal)) - ((1.0 - realizedEqVsRaiseFrac) * raiseTotal);
-        double evVsRaise = raiseTotal > bet + 1e-9 ? Math.Max(-bet, evCallRaise) : evCallRaise;
-
-        double evBb = (foldPct / 100.0 * pot) + (callPct / 100.0 * evIfCalled) + (raisePct / 100.0 * evVsRaise);
+        double eqAllFrac = Math.Clamp(
+            (groups.Sum(g => Math.Max(0.0, g.WeightInInput) * g.HeroRawEquityPercent) / totalWeight / 100.0) * eqrFactor, 0.0, 1.0);
+        var breakdown = BuildBreakdown(pot, bet, foldPct, callPct, raisePct, realizedEqVsCallFrac, realizedEqVsRaiseFrac, raiseTotal, eqAllFrac);
+        double evBb = breakdown.TotalEvBb;
 
         double strongSharePct = continueW > 0.0 ? PercentageFormatter.ClampPercent(strongNutsNonFoldW / continueW * 100.0) : 0.0;
         bool valueCut = continueW > 0.0 && ((paidBetterPct >= 50.0 && realizedEqVsCallPct < 50.0) || (strongSharePct >= 50.0 && realizedEqVsCallPct < 45.0));
@@ -914,7 +983,8 @@ public static class EvCalculator
             IsBestLine: false,
             IsValueCutRisk: valueCut,
             PaidByBetterPercent: paidBetterPct,
-            RaisePercent: raisePct);
+            RaisePercent: raisePct,
+            Breakdown: breakdown);
     }
 
     private static string FormatSigned(double bb) =>

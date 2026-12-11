@@ -740,7 +740,10 @@ public static class EquityCalculator
                 TieRate: tieRate,
                 TieEquity: tieEq,
                 AvailableCombos: filteredRanges[p].Count,
-                AvailableWeight: filteredRanges[p].TotalWeight);
+                AvailableWeight: filteredRanges[p].TotalWeight,
+                StandardError: mode == CalculationMode.MonteCarlo && totalWeight > 0
+                    ? Math.Sqrt(equity * (1.0 - equity) / totalWeight)
+                    : 0.0);
         }
 
         return new EquityResult(mode, runoutsEvaluated, exactTotalRunouts, players);

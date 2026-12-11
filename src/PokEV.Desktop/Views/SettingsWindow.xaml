@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Paramètres · PokEV"
         Width="740"
-        Height="680"
+        Height="760"
         MinWidth="660"
         MinHeight="560"
         WindowStartupLocation="CenterOwner"
@@ -65,6 +65,66 @@
                     </Border>
                 </Grid>
 
+                <!-- Thème + Raccourcis clavier -->
+                <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="8" Height="16" CornerRadius="3" Background="#DB2777" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Thème" FontSize="13.5" FontWeight="Bold" Foreground="#9D174D" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ComboBox x:Name="ThemeCombo" Width="180" FontSize="12" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="Classique clair, Classique sombre, Futuriste, Rétro : couleurs, police et bordures. Le contraste du texte (matrices et pourcentages compris) est garanti par le thème."
+                                   FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Tout réinitialiser" Padding="9,4" FontSize="11" Cursor="Hand" Click="ResetAllShortcuts_Click"
+                                    Background="#F8FAFC" Foreground="#475569" BorderBrush="#CBD5E1" BorderThickness="1" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="8" Height="16" CornerRadius="3" Background="#0891B2" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Raccourcis clavier" FontSize="13.5" FontWeight="Bold" Foreground="#155E75" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="Cliquez dans une case puis appuyez sur la combinaison voulue. Retour arrière / Suppr = aucun raccourci."
+                                   FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <ItemsControl x:Name="ShortcutsListControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="32" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" FontSize="11.5" Foreground="#0F172A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBox Grid.Column="1" Tag="shortcut" Text="{Binding DisplayGesture, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                                                 FontFamily="Consolas" FontSize="11" Padding="4,2" Margin="0,0,6,0" Cursor="Hand"
+                                                 PreviewKeyDown="ShortcutBox_PreviewKeyDown">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsConflict}" Value="True">
+                                                            <Setter Property="Background" Value="#FEF2F2" />
+                                                            <Setter Property="BorderBrush" Value="#DC2626" />
+                                                            <Setter Property="Foreground" Value="#B91C1C" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <TextBlock Grid.Column="2" Text="{Binding DefaultText, StringFormat=défaut : {0}}" FontSize="10" Foreground="#64748B" VerticalAlignment="Center" />
+                                        <Button Grid.Column="3" Content="↺" ToolTip="Rétablir la touche par défaut" Click="ResetShortcut_Click" Cursor="Hand"
+                                                Padding="0" FontSize="12" Background="#F8FAFC" Foreground="#475569" BorderBrush="#CBD5E1" BorderThickness="1" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="ShortcutConflictText" FontSize="11" FontWeight="SemiBold" Foreground="#B91C1C" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Profils Vilain configurables + 2 slots personnalisés + Import/Export -->
                 <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12">
                     <StackPanel>
@@ -72,7 +132,7 @@
                             <Button DockPanel.Dock="Right" Content="Réinit. défauts" Padding="9,4" FontSize="11"
                                     Background="#F8FAFC" Foreground="#475569" BorderBrush="#CBD5E1" BorderThickness="1"
                                     Cursor="Hand" Click="ResetProfiles_Click"
-                                    ToolTip="Rétablir les valeurs d'usine des 5 profils Vilain">
+                                    ToolTip="Rétablir les valeurs d'usine des profils Vilain">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
@@ -87,7 +147,7 @@
                             </StackPanel>
                         </DockPanel>
 
-                        <TextBlock Text="Modifiez les seuils de fold (% Pot · 0 ou ∞ = ne folde jamais) pour Standard, Tight, Station et activez jusqu'à 2 profils supplémentaires."
+                        <TextBlock Text="Ligne 1 : seuil de fold (% pot · 0 ou ∞ = ne folde jamais). Ligne 2 : part des mains qui continuent en relançant (%). Reg (Standard), Tight, Station et Aggro sont fournis ; activez jusqu&apos;à 2 profils perso. Valeurs documentées dans docs/profils-vilain.md."
                                    FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
 
                         <!-- Table Header -->
@@ -119,6 +179,10 @@
                                 <DataTemplate>
                                     <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
                                         <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="52" />
                                                 <ColumnDefinition Width="*" />
@@ -150,6 +214,13 @@
                                                      Width="48" Padding="3,3" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" />
                                             <TextBox Grid.Column="7" Text="{Binding TrashText, UpdateSourceTrigger=PropertyChanged}"
                                                      Width="48" Padding="3,3" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="% raise (même colonnes) ↘" FontSize="10" Foreground="#7C3AED" VerticalAlignment="Center" Margin="0,3,8,0" />
+                                            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding NutsRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
+                                            <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding StrongRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
+                                            <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding MediumRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
+                                            <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding BluffCatchRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
+                                            <TextBox Grid.Row="1" Grid.Column="6" Text="{Binding DrawRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
+                                            <TextBox Grid.Row="1" Grid.Column="7" Text="{Binding TrashRaiseText, UpdateSourceTrigger=PropertyChanged}" Width="48" Padding="3,2" Margin="0,3,0,0" FontFamily="Consolas" FontSize="11" TextAlignment="Right" HorizontalAlignment="Center" Foreground="#6D28D9" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

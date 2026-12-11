@@ -10,7 +10,9 @@ public sealed record PlayerEquity(
     double TieRate,
     double TieEquity,
     int AvailableCombos,
-    double AvailableWeight);
+    double AvailableWeight,
+    // Monte Carlo only (0 when exact): upper bound sqrt(eq(1-eq)/N) of the standard error on Equity; ties only lower it.
+    double StandardError = 0.0);
 
 /// <summary>
 /// Full result returned by the equity calculator.

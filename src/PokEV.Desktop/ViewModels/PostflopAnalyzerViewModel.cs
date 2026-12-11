@@ -885,6 +885,18 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     ];
 
     public IReadOnlyList<Card> DeadCardsList => ParseDeadSafe();
+
+    public IReadOnlyList<Card> BoardCardsList => ParseBoardSafe();
+
+    /// <summary>Villain range reaching the current street: earlier streets' filters applied, card removal included.</summary>
+    public HandRange RemainingVillainRange
+    {
+        get
+        {
+            int street = ParseBoardSafe().Length - 3;
+            return street is >= 0 and < 3 && _streetSnapshots[street] is { } snap ? snap.InputRange : _filteredRange;
+        }
+    }
     public IReadOnlyList<BoardCardSlotViewModel> DeadCardSlots => BoardCardSlotViewModel.BuildDynamicCards(DeadCardsText, 2);
     public bool HasDeadCards => DeadCardsList.Count > 0;
     public bool CanAddDeadCard => DeadCardSlots.Count < 2;
@@ -3750,6 +3762,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
     public bool IsHeroFirstToAct => _heroPositionMode == HeroPositionMode.FirstToAct;
     public bool IsAfterVillain => _heroPositionMode == HeroPositionMode.AfterVillain;
+    // Hero first to act means villain acts last, i.e. villain is in position.
+    private bool VillainInPosition => _heroPositionMode == HeroPositionMode.FirstToAct;
 
     public bool HasRaiseActionInTable
     {
@@ -3862,15 +3876,16 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
 
         foreach (var row in VillainGroupRows)
         {
-            double threshold = profile.GetThresholdForBucket(row.Bucket, row.IsUnassignedGroup);
-            row.ApplyPresetThreshold(VillainActionReaction.AutoThreshold, threshold, VillainThresholdUnit.PercentPot);
+            var response = VillainProfileModel.GetResponse(profile, row.Bucket, row.IsUnassignedGroup, VillainInPosition);
+            row.ApplyPresetThreshold(VillainActionReaction.AutoThreshold, response.FoldThresholdPctPot, VillainThresholdUnit.PercentPot, response.RaiseFraction);
             _groupDecisionOverrides[row.GroupId] = new VillainRowSavedState(
                 VillainActionReaction.AutoThreshold,
-                threshold,
+                response.FoldThresholdPctPot,
                 VillainThresholdUnit.PercentPot,
                 row.VillainBetsFirst,
                 row.VillainBetValue,
-                row.VillainBetUnit);
+                row.VillainBetUnit,
+                response.RaiseFraction);
         }
 
         RecomputeEvSummaryFromCachedEquity();
@@ -3884,7 +3899,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             row.ThresholdUnit,
             row.VillainBetsFirst,
             row.VillainBetValue,
-            row.VillainBetUnit);
+            row.VillainBetUnit,
+            row.RaiseFrequency);
         RecomputeEvSummaryFromCachedEquity();
     }
 
@@ -4013,20 +4029,21 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     {
         var activeProfile = _villainProfiles.FirstOrDefault(p =>
             string.Equals(p.Id, _activeVillainReadPreset, StringComparison.OrdinalIgnoreCase));
-        double defaultThreshold = activeProfile is not null
-            ? activeProfile.GetThresholdForBucket(bucket, isUnassigned)
-            : (isUnassigned ? 20.0 : HandStrengthClassifier.GetDefaultFoldThresholdPercentPot(bucket));
+        var response = activeProfile is not null
+            ? VillainProfileModel.GetResponse(activeProfile, bucket, isUnassigned, VillainInPosition)
+            : new VillainBucketResponse(isUnassigned ? 20.0 : HandStrengthClassifier.GetDefaultFoldThresholdPercentPot(bucket), 0.0);
         bool defaultVillainBetsFirst = bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand or HandStrengthBucket.Draw;
 
         var saved = _groupDecisionOverrides.TryGetValue(groupId, out var existing)
             ? existing
             : new VillainRowSavedState(
                 VillainActionReaction.AutoThreshold,
-                defaultThreshold,
+                response.FoldThresholdPctPot,
                 VillainThresholdUnit.PercentPot,
                 defaultVillainBetsFirst,
                 50.0,
-                VillainThresholdUnit.PercentPot);
+                VillainThresholdUnit.PercentPot,
+                response.RaiseFraction);
 
         double cachedEq = _groupRawEquities.TryGetValue(groupId, out double eq) ? eq : 50.0;
         double cachedPaidBetter = _groupPaidByBetterShares.TryGetValue(groupId, out double pbb) ? pbb : 0.0;
@@ -4051,7 +4068,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             cachedPaidBetter,
             () => GetActiveStreetState().PotBb,
             () => BigBlindChips,
-            OnVillainRowDecisionChanged);
+            OnVillainRowDecisionChanged,
+            saved.RaiseFrequency);
         VillainGroupRows.Add(row);
     }
 
@@ -4289,7 +4307,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 row.PaidByBetterShare,
                 row.VillainBetsFirst,
                 vBetBb,
-                BigBlindChips));
+                BigBlindChips,
+                row.EffectiveRaiseFrequency));
         }
 
         _lastComparisonInputs = inputs;
@@ -4368,36 +4387,31 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         double paidBetterContinueW = 0.0;
         bool hasExplicitPaid = false;
 
+        double allEqWeighted = 0.0;
         foreach (var row in VillainGroupRows)
         {
             double w = Math.Max(0.0, row.WeightInInput);
             totalW += w;
+            allEqWeighted += w * row.HeroRawEquityPercent;
 
             if (row.EffectiveReaction == VillainActionReaction.Fold)
             {
                 foldW += w;
+                continue;
             }
-            else if (row.EffectiveReaction == VillainActionReaction.Raise)
+
+            // A continuing auto group mixes calls and raises (profile raise share); manual reactions are pure.
+            double rowRaiseW = row.EffectiveReaction == VillainActionReaction.Raise ? w : w * row.EffectiveRaiseFrequency;
+            double rowCallW = w - rowRaiseW;
+            raiseW += rowRaiseW;
+            raiseEqWeighted += rowRaiseW * row.HeroRawEquityPercent;
+            callW += rowCallW;
+            callEqWeighted += rowCallW * row.HeroRawEquityPercent;
+            if (row.PaidByBetterShare > 0.0) hasExplicitPaid = true;
+            paidBetterContinueW += w * row.PaidByBetterShare;
+            if (row.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
             {
-                raiseW += w;
-                raiseEqWeighted += w * row.HeroRawEquityPercent;
-                if (row.PaidByBetterShare > 0.0) hasExplicitPaid = true;
-                paidBetterContinueW += w * row.PaidByBetterShare;
-                if (row.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
-                {
-                    strongNutsContinueW += w;
-                }
-            }
-            else
-            {
-                callW += w;
-                callEqWeighted += w * row.HeroRawEquityPercent;
-                if (row.PaidByBetterShare > 0.0) hasExplicitPaid = true;
-                paidBetterContinueW += w * row.PaidByBetterShare;
-                if (row.Bucket is HandStrengthBucket.Nuts or HandStrengthBucket.StrongHand)
-                {
-                    strongNutsContinueW += w;
-                }
+                strongNutsContinueW += w;
             }
         }
 
@@ -4415,7 +4429,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         _cachedRetainedPercent = continuePct;
         _cachedRawEquityPercent = rawEqVsCall;
 
-        var ev = EvCalculator.Compute(pot, stack, bet, continuePct, rawEqVsCall, effectiveEqr, paidBetterPct, raisePct, rawEqVsRaise, raiseMult);
+        double rawEqVsAll = totalW > 0.0 ? PercentageFormatter.ClampPercent(allEqWeighted / totalW) : rawEqVsCall;
+        var ev = EvCalculator.Compute(pot, stack, bet, continuePct, rawEqVsCall, effectiveEqr, paidBetterPct, raisePct, rawEqVsRaise, raiseMult, rawEqVsAll);
         ApplyEvSummaryOutputs(ev);
 
         if (raisePct > 0.0 && bet > 0.0)
@@ -4583,6 +4598,46 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         EvCallVerdictText = ev.IsCallProfitable ? "Call rentable" : "Call perdant";
         EvCallValueText = FormatSignedBbOrChips(ev.CallEvBb);
         EvBetValueText = FormatSignedBbOrChips(ev.BetEvBb);
+        SetEvBreakdown(ev.Breakdown);
+    }
+
+    private IReadOnlyList<EvComponentRow> _evBreakdownRows = [];
+
+    public IReadOnlyList<EvComponentRow> EvBreakdownRows
+    {
+        get => _evBreakdownRows;
+        private set
+        {
+            if (SetProperty(ref _evBreakdownRows, value))
+            {
+                OnPropertyChanged(nameof(HasEvBreakdown));
+            }
+        }
+    }
+
+    public bool HasEvBreakdown => _evBreakdownRows.Count > 0;
+
+    private void SetEvBreakdown(EvBreakdown? b)
+    {
+        if (b is null || b.BetBb <= 0.0)
+        {
+            EvBreakdownRows = [];
+            return;
+        }
+
+        string pct(double p) => PercentageFormatter.Format(p);
+        EvBreakdownRows =
+        [
+            new("Fold equity", FormatSignedBb(b.FoldEquityBb), $"Pot gagné directement quand Vilain fold ({pct(b.FoldPercent)})", false),
+            new("Équité sur le pot", FormatSignedBb(b.PotEquityBb), "Part du pot existant qu'on récupère quand Vilain continue", false),
+            new("Value", FormatSignedBb(b.ValueBb), $"Mise gagnée contre les mains moins bonnes qui paient ({pct(b.CallPercent)} call)", false),
+            new("Value cut", FormatSignedBb(b.ValueCutBb), "Mise perdue quand seules des mains meilleures paient ou relancent", true),
+            new("Déni d'équité", FormatSignedBb(b.EquityDenialBb),
+                b.RaisePercent > 0.0 && !b.HeroCallsRaise
+                    ? $"Équité abandonnée en foldant face au raise ({pct(b.RaisePercent)})"
+                    : (b.RaisePercent > 0.0 ? "On paie le raise : pas d'équité abandonnée" : "Vilain ne relance jamais ici"), true),
+            new("EV bet", FormatSignedBb(b.TotalEvBb), $"Check : {FormatSignedBb(b.CheckEvBb)} · gain vs check : {FormatSignedBb(b.GainVsCheckBb)}", false, IsTotal: true)
+        ];
     }
 
     private static double ParseBbInput(string? text, double fallback)
@@ -4623,13 +4678,16 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             : $"{bb.ToString("0.00", CultureInfo.InvariantCulture)} bb";
 }
 
+public sealed record EvComponentRow(string Label, string ValueText, string Hint, bool IsCost, bool IsTotal = false);
+
 public sealed record VillainRowSavedState(
     VillainActionReaction Reaction,
     double Threshold,
     VillainThresholdUnit Unit,
     bool VillainBetsFirst,
     double VillainBetValue,
-    VillainThresholdUnit VillainBetUnit);
+    VillainThresholdUnit VillainBetUnit,
+    double RaiseFrequency = 0.0);
 
 public sealed class VillainProfilePresetChipViewModel : ObservableObject
 {
@@ -4691,6 +4749,7 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
     private double _paidByBetterShare;
     private VillainActionReaction _effectiveReaction = VillainActionReaction.Call;
     private bool _suppressCallback;
+    private double _raiseFrequency;
 
     public VillainGroupDecisionRowViewModel(
         string groupId,
@@ -4713,8 +4772,10 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
         double paidByBetterShare,
         Func<double> activePotProvider,
         Func<double> bigBlindChipsProvider,
-        Action<VillainGroupDecisionRowViewModel> onChanged)
+        Action<VillainGroupDecisionRowViewModel> onChanged,
+        double raiseFrequency = 0.0)
     {
+        _raiseFrequency = Math.Clamp(raiseFrequency, 0.0, 1.0);
         GroupId = groupId;
         GroupName = groupName;
         Bucket = bucket;
@@ -4762,6 +4823,16 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
     public double PaidByBetterShare => _paidByBetterShare;
     public bool IsInfinityThreshold => _thresholdValue <= 0.0;
 
+    /// <summary>Share (0..1) of this group that raises instead of calling when it continues in auto mode (from the profile).</summary>
+    public double RaiseFrequency => _raiseFrequency;
+
+    /// <summary>Raise share actually used by the EV: only auto mode mixes; a manual Call/Raise/Fold is pure.</summary>
+    public double EffectiveRaiseFrequency => IsAutoMode ? _raiseFrequency : 0.0;
+
+    public string RaiseShareText => IsAutoMode && _raiseFrequency > 0.0
+        ? $"dont {_raiseFrequency * 100.0:0} % raise"
+        : string.Empty;
+
     public VillainActionReaction ManualReaction => _manualReaction;
     public VillainThresholdUnit ThresholdUnit => _thresholdUnit;
     public double ThresholdValue => _thresholdValue;
@@ -4792,7 +4863,7 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
                 {
                     _manualReaction = VillainActionReaction.AutoThreshold;
                     OnPropertyChanged(nameof(ManualReaction));
-                    OnPropertyChanged(nameof(IsAutoMode));
+                    OnPropertyChanged(nameof(IsAutoMode)); OnPropertyChanged(nameof(RaiseShareText));
                     _onChanged(this);
                 }
                 return;
@@ -4819,7 +4890,7 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
                 {
                     _manualReaction = VillainActionReaction.AutoThreshold;
                     OnPropertyChanged(nameof(ManualReaction));
-                    OnPropertyChanged(nameof(IsAutoMode));
+                    OnPropertyChanged(nameof(IsAutoMode)); OnPropertyChanged(nameof(RaiseShareText));
                     _onChanged(this);
                 }
             }
@@ -4961,15 +5032,18 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
         }
     }
 
-    public void ApplyPresetThreshold(VillainActionReaction reaction, double threshold, VillainThresholdUnit unit)
+    public void ApplyPresetThreshold(VillainActionReaction reaction, double threshold, VillainThresholdUnit unit, double raiseFrequency)
     {
+        _raiseFrequency = Math.Clamp(raiseFrequency, 0.0, 1.0);
+        OnPropertyChanged(nameof(RaiseFrequency));
+        OnPropertyChanged(nameof(RaiseShareText));
         _suppressCallback = true;
         _manualReaction = reaction;
         _thresholdValue = threshold <= 0.0 || double.IsInfinity(threshold) ? 0.0 : threshold;
         _thresholdUnit = unit;
         _thresholdText = FormatThresholdText(_thresholdValue);
         OnPropertyChanged(nameof(ManualReaction));
-        OnPropertyChanged(nameof(IsAutoMode));
+        OnPropertyChanged(nameof(IsAutoMode)); OnPropertyChanged(nameof(RaiseShareText));
         OnPropertyChanged(nameof(IsInfinityThreshold));
         OnPropertyChanged(nameof(ThresholdText));
         OnPropertyChanged(nameof(ThresholdUnitLabel));
@@ -5000,7 +5074,7 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
 
         _manualReaction = target;
         OnPropertyChanged(nameof(ManualReaction));
-        OnPropertyChanged(nameof(IsAutoMode));
+        OnPropertyChanged(nameof(IsAutoMode)); OnPropertyChanged(nameof(RaiseShareText));
         _onChanged(this);
     }
 
@@ -5028,7 +5102,7 @@ public sealed class VillainGroupDecisionRowViewModel : ObservableObject
 
         _manualReaction = VillainActionReaction.AutoThreshold;
         OnPropertyChanged(nameof(ManualReaction));
-        OnPropertyChanged(nameof(IsAutoMode));
+        OnPropertyChanged(nameof(IsAutoMode)); OnPropertyChanged(nameof(RaiseShareText));
         _onChanged(this);
     }
 

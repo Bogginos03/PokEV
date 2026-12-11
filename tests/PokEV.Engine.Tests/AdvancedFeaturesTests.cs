@@ -766,12 +766,15 @@ public class AdvancedFeaturesTests
             Assert.False(missing.OpenRangeDnaByDefault);
             Assert.False(missing.ShowEqrFeature);
             var defProfiles = missing.GetEffectiveProfiles();
-            Assert.Equal(5, defProfiles.Count);
-            Assert.True(defProfiles[0].IsEnabled);  // Standard
+            Assert.Equal(6, defProfiles.Count);
+            Assert.True(defProfiles[0].IsEnabled);  // Reg (Id "Standard")
+            Assert.Equal("Reg", defProfiles[0].Name);
             Assert.True(defProfiles[1].IsEnabled);  // Tight
-            Assert.True(defProfiles[2].IsEnabled);  // Station
-            Assert.False(defProfiles[3].IsEnabled); // Custom1
-            Assert.False(defProfiles[4].IsEnabled); // Custom2
+            Assert.True(defProfiles[2].IsEnabled);  // Calling station
+            Assert.True(defProfiles[3].IsEnabled);  // Aggro
+            Assert.Equal("Aggro", defProfiles[3].Id);
+            Assert.False(defProfiles[4].IsEnabled); // Custom1
+            Assert.False(defProfiles[5].IsEnabled); // Custom2
 
             var edited = defProfiles.Select(p => p.Id switch
             {

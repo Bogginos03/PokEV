@@ -6,6 +6,8 @@ using System.Windows.Threading;
 using PokEV.Desktop.ViewModels;
 using PokEV.Desktop.Views;
 using PokEV.Engine.Cards;
+using PokEV.Engine.Evaluation;
+using PokEV.Desktop.Infrastructure;
 
 namespace PokEV.Desktop;
 
@@ -26,6 +28,7 @@ public partial class MainWindow : Window
         PreviewMouseLeftButtonUp += (_, _) => EndCategoryDrag();
         _viewModel.Postflop.MatrixController.OpenLibraryRequested += _ => OpenFlopELibraryDialog();
         _viewModel.PlayerLibraryRequested += OpenPlayerLibraryDialog;
+        ApplyAppearance(_viewModel.CurrentSettings);
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -86,155 +89,82 @@ public partial class MainWindow : Window
         }
     }
 
+    private Dictionary<string, string> _shortcuts = ShortcutMap.Resolve(null);
+
+    /// <summary>"Ctrl+Z", "Alt+S", "1", "Space"… for the key event, in <see cref="ShortcutMap"/> form; null for a lone modifier.</summary>
+    internal static string? GestureFrom(KeyEventArgs e)
+    {
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        string? name = key switch
+        {
+            Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt
+                or Key.LWin or Key.RWin or Key.None => null,
+            >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(),
+            >= Key.NumPad0 and <= Key.NumPad9 => ((int)(key - Key.NumPad0)).ToString(),
+            _ => key.ToString()
+        };
+        if (name is null) return null;
+
+        var m = Keyboard.Modifiers;
+        string prefix = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "");
+        return ShortcutMap.Normalize(prefix + name);
+    }
+
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         bool isTypingInTextBox = Keyboard.FocusedElement is TextBox;
+        string? gesture = GestureFrom(e);
+        string? action = gesture is null ? null : ShortcutMap.FindAction(_shortcuts, gesture);
+        if (action is null) return;
 
-        if (e.Key == Key.Escape)
+        if (action == "reset")
         {
-            if (isTypingInTextBox)
-            {
-                Keyboard.ClearFocus();
-            }
-
+            if (isTypingInTextBox) Keyboard.ClearFocus();
             _viewModel.HandleEscapeShortcut();
             e.Handled = true;
             return;
         }
 
-        if (isTypingInTextBox)
+        if (isTypingInTextBox) return;
+
+        var postflop = _viewModel.Postflop;
+        bool flop = _viewModel.IsFlopEMode;
+        Suit? suit = action switch
         {
+            "suit_spades" => Suit.Spades,
+            "suit_clubs" => Suit.Clubs,
+            "suit_hearts" => Suit.Hearts,
+            "suit_diamonds" => Suit.Diamonds,
+            _ => null
+        };
+        if (suit is Suit targetSuit)
+        {
+            if (!flop && !_viewModel.IsEquitEMode) return;
+            (flop ? postflop.MatrixController : _viewModel.ActivePlayerMatrix).ToggleSuitBrush(targetSuit);
+            e.Handled = true;
             return;
         }
 
-        Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) &&
-            (_viewModel.IsFlopEMode || _viewModel.IsEquitEMode))
+        bool handled = true;
+        switch (action)
         {
-            Suit? suit = actualKey switch
-            {
-                Key.S => Suit.Spades,
-                Key.C => Suit.Clubs,
-                Key.H => Suit.Hearts,
-                Key.D => Suit.Diamonds,
-                _ => null
-            };
-
-            if (suit is Suit targetSuit)
-            {
-                var targetMatrix = _viewModel.IsFlopEMode
-                    ? _viewModel.Postflop.MatrixController
-                    : _viewModel.ActivePlayerMatrix;
-                targetMatrix.ToggleSuitBrush(targetSuit);
-                e.Handled = true;
-                return;
-            }
+            case "toggle_mode": _viewModel.HandlePShortcut(); break;
+            case "undo": _viewModel.HandleUndoShortcut(); break;
+            case "redo": _viewModel.HandleRedoShortcut(); break;
+            case "show_all" when flop && postflop.IsCategoryIsolated: postflop.ClearCategoryIsolation(); break;
+            case "select_remaining" when flop && postflop.HasActiveColorFilter: postflop.SelectRemainingInActiveFilter(); break;
+            case "filter_off" when flop: postflop.DeactivateColorFilter(); break;
+            case "filter_1" when flop: postflop.ToggleColorFilter(0); break;
+            case "filter_2" when flop: postflop.ToggleColorFilter(1); break;
+            case "filter_3" when flop: postflop.ToggleColorFilter(2); break;
+            case "filter_4" when flop: postflop.ToggleColorFilter(3); break;
+            case "filter_5" when flop: postflop.ToggleColorFilter(4); break;
+            case "next_street" when Keyboard.FocusedElement is not ComboBox: _viewModel.HandleSpaceShortcut(); break;
+            case "hotness" when flop: OpenHotness(); break;
+            default: handled = false; break;
         }
 
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-        {
-            if (e.Key == Key.Z)
-            {
-                _viewModel.HandleUndoShortcut();
-                e.Handled = true;
-                return;
-            }
-
-            if (e.Key == Key.Y)
-            {
-                _viewModel.HandleRedoShortcut();
-                e.Handled = true;
-                return;
-            }
-        }
-
-        switch (e.Key)
-        {
-            case Key.P:
-                _viewModel.HandlePShortcut();
-                e.Handled = true;
-                break;
-
-            case Key.A:
-                if (_viewModel.IsFlopEMode && _viewModel.Postflop.IsCategoryIsolated)
-                {
-                    _viewModel.Postflop.ClearCategoryIsolation();
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.R:
-                if (_viewModel.IsFlopEMode &&
-                    _viewModel.Postflop.HasActiveColorFilter &&
-                    Keyboard.Modifiers == ModifierKeys.None)
-                {
-                    _viewModel.Postflop.SelectRemainingInActiveFilter();
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D0:
-            case Key.NumPad0:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.DeactivateColorFilter();
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D1:
-            case Key.NumPad1:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.ToggleColorFilter(0);
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D2:
-            case Key.NumPad2:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.ToggleColorFilter(1);
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D3:
-            case Key.NumPad3:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.ToggleColorFilter(2);
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D4:
-            case Key.NumPad4:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.ToggleColorFilter(3);
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.D5:
-            case Key.NumPad5:
-                if (_viewModel.IsFlopEMode)
-                {
-                    _viewModel.Postflop.ToggleColorFilter(4);
-                    e.Handled = true;
-                }
-                break;
-
-            case Key.Space:
-                if (Keyboard.FocusedElement is not ComboBox)
-                {
-                    _viewModel.HandleSpaceShortcut();
-                    e.Handled = true;
-                }
-                break;
-        }
+        e.Handled = handled;
     }
 
     private void PlayerCard_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -725,7 +655,21 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() == true)
         {
             _viewModel.ApplySettings(dlg.ResultSettings);
+            ApplyAppearance(dlg.ResultSettings);
         }
+    }
+
+    private void ApplyAppearance(AppUserSettings settings)
+    {
+        _shortcuts = ShortcutMap.Resolve(settings.Shortcuts);
+        ThemeApplier.Apply(settings.ThemeId);
+    }
+
+    private void OpenHotness_Click(object sender, RoutedEventArgs e) => OpenHotness();
+
+    private void OpenHotness()
+    {
+        new HotnessWindow(_viewModel.Postflop) { Owner = this }.Show();
     }
 
     private bool OpenPostflopExactHandPickerDialog()

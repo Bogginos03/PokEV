@@ -103,7 +103,7 @@ public sealed class MainViewModel : ObservableObject
         StackDepthOptions = new ObservableCollection<StackDepthItemViewModel>();
         BoardPresets = PresetBoards.All;
 
-        Postflop = new PostflopAnalyzerViewModel(_currentSettings);
+        Postflop = new PostflopAnalyzerViewModel(_currentSettings) { AutoLibrary = _autoLibrary };
         Training = new TrainingViewModel(_autoLibrary);
 
         PresetCategories =

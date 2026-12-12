@@ -530,6 +530,18 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     private bool _isEqrFeatureVisible;
     private bool _isFlopFilterAppliedToTurn;
     private bool _isTurnFilterAppliedToRiver;
+    private bool _isAutoReactionEnabled;
+    private readonly string[] _reactionSummaries = ["", "", ""]; // index = street that receives the filtered range
+
+    // Preflop stage
+    private string _preflopHeroPosition = "BTN";
+    private string _preflopVillainPosition = "BB";
+    private int _preflopLineIndex;
+    private string _preflopStackText = "100";
+    private string _preflopOpenText = "2.5";
+    private string _preflopSummaryText = string.Empty;
+    private string _preflopEquityText = string.Empty;
+    private int _preflopEquityRequest;
     private FilterPassMode _filterPassMode = FilterPassMode.OutsideFilters;
     private int _nextPrioritySeq = 1;
     private bool _categoryDragTargetSelect = true;
@@ -1236,8 +1248,154 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 OnPropertyChanged(nameof(CanApplyCurrentStreetFilter));
                 OnPropertyChanged(nameof(IsCurrentStreetFilterApplied));
                 OnPropertyChanged(nameof(ApplyStreetFilterLabel));
+                OnPropertyChanged(nameof(ReactionSummaryText));
                 RefreshCascadeAndActiveBetInput();
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Reaction chain: facing Hero's flop / turn bet, villain's folds and raises leave his range.
+    // ---------------------------------------------------------------------------------------------
+
+    public bool IsAutoReactionEnabled
+    {
+        get => _isAutoReactionEnabled;
+        set
+        {
+            if (SetProperty(ref _isAutoReactionEnabled, value))
+            {
+                ReevaluateFromStreet(1);
+                OnPropertyChanged(nameof(ReactionSummaryText));
+            }
+        }
+    }
+
+    public RelayCommand ToggleAutoReactionCommand => _toggleAutoReactionCommand ??= new RelayCommand(() => IsAutoReactionEnabled = !IsAutoReactionEnabled);
+    private RelayCommand? _toggleAutoReactionCommand;
+
+    public string AutoReactionLabel => "Réactions Vilain auto";
+
+    public string ReactionSummaryText => !IsAutoReactionEnabled
+        ? string.Empty
+        : SelectedFilterStreet == 0
+            ? "Réactions auto : au Turn et à la River, Vilain ne garde que les mains qui paient la mise Flop / Turn du calculateur (folds et raises retirés)."
+            : _reactionSummaries[SelectedFilterStreet];
+
+    private void RefreshReactionChain(int fromStreet)
+    {
+        if (!_isAutoReactionEnabled || _streetSnapshots[0] is null) return;
+        ReevaluateFromStreet(fromStreet);
+        OnPropertyChanged(nameof(ReactionSummaryText));
+    }
+
+    private HandRange ApplyVillainReaction(int fromStreet, HandRange range, StreetPipelineSnapshot snap, Card[] streetBoard)
+    {
+        if (!_isAutoReactionEnabled)
+        {
+            _reactionSummaries[fromStreet + 1] = string.Empty;
+            return range;
+        }
+
+        var cascade = CurrentCascade;
+        var state = fromStreet == 0 ? cascade.Flop : cascade.Turn;
+        double pct = state.PotBb > 0.0 ? state.CommittedBetBb / state.PotBb * 100.0 : 0.0;
+        var profile = _villainProfiles.FirstOrDefault(p => string.Equals(p.Id, _activeVillainReadPreset, StringComparison.OrdinalIgnoreCase))
+                      ?? _villainProfiles[0];
+        var r = VillainReactionFilter.Apply(range, snap.MadeHands.Concat(snap.Draws).ToList(), streetBoard, profile, pct, VillainInPosition);
+
+        string street = fromStreet == 0 ? "Flop" : "Turn";
+        _reactionSummaries[fromStreet + 1] = pct <= 0.0
+            ? $"{street} : check de Hero, range Vilain inchangée."
+            : $"{street} : mise {pct:0} % pot face à {profile.Name} → fold {PercentageFormatter.Format(r.FoldPercent)} · raise {PercentageFormatter.Format(r.RaisePercent)} · reste {PercentageFormatter.Format(r.ContinuePercent)} ({r.ContinuingRange.Count} combos).";
+        return r.ContinuingRange;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Preflop stage: seats, stacks and line → villain range, pot and stacks reaching the flop.
+    // ---------------------------------------------------------------------------------------------
+
+    public AutoRangeLibrary? AutoLibrary { get; set; }
+    public IReadOnlyList<string> PreflopPositions => TablePositions.All;
+    public IReadOnlyList<string> PreflopLines { get; } = ["Open / Call", "3-Bet / Call"];
+    public string PreflopHeroPosition { get => _preflopHeroPosition; set => SetProperty(ref _preflopHeroPosition, value); }
+    public string PreflopVillainPosition { get => _preflopVillainPosition; set => SetProperty(ref _preflopVillainPosition, value); }
+    public int PreflopLineIndex { get => _preflopLineIndex; set => SetProperty(ref _preflopLineIndex, value); }
+    public string PreflopStackText { get => _preflopStackText; set => SetProperty(ref _preflopStackText, value); }
+    public string PreflopOpenText { get => _preflopOpenText; set => SetProperty(ref _preflopOpenText, value); }
+    public string PreflopSummaryText { get => _preflopSummaryText; private set => SetProperty(ref _preflopSummaryText, value); }
+    public string PreflopEquityText { get => _preflopEquityText; private set => SetProperty(ref _preflopEquityText, value); }
+    public RelayCommand LoadPreflopSpotCommand => _loadPreflopSpotCommand ??= new RelayCommand(LoadPreflopSpot);
+    private RelayCommand? _loadPreflopSpotCommand;
+
+    private void LoadPreflopSpot()
+    {
+        if (AutoLibrary is null) return;
+
+        PreflopSpotPlan plan;
+        try
+        {
+            plan = PreflopSpotPlanner.Build(
+                AutoLibrary,
+                GameFormat.CashGame,
+                ParseBbInput(PreflopStackText, 100.0),
+                PreflopHeroPosition,
+                PreflopVillainPosition,
+                (PreflopLine)Math.Clamp(PreflopLineIndex, 0, 1),
+                ParseBbInput(PreflopOpenText, 2.5));
+        }
+        catch (ArgumentException ex)
+        {
+            PreflopSummaryText = ex.Message;
+            PreflopEquityText = string.Empty;
+            return;
+        }
+
+        string ToInput(double bb) =>
+            (_potStackUsesChips ? EvCalculator.BbToChips(bb, BigBlindChips) : bb).ToString("0.##", CultureInfo.InvariantCulture);
+        FlopPotBbText = ToInput(plan.PotBb);
+        HeroInitialStackBbText = ToInput(plan.HeroStackBb);
+        VillainInitialStackBbText = ToInput(plan.VillainStackBb);
+        if (plan.HeroInPosition is bool heroIp)
+        {
+            SetHeroPosition((heroIp ? HeroPositionMode.AfterVillain : HeroPositionMode.FirstToAct).ToString());
+        }
+
+        PreflopSummaryText = IsExactHandMode
+            ? plan.Description + " · passez en mode Range pour étudier la range Vilain"
+            : plan.Description;
+        if (!IsExactHandMode)
+        {
+            RangeText = plan.VillainRangeText;
+        }
+
+        _ = ComputePreflopEquityAsync(plan);
+    }
+
+    private async Task ComputePreflopEquityAsync(PreflopSpotPlan plan)
+    {
+        int request = ++_preflopEquityRequest;
+        var myCards = ParseDeadSafe();
+        bool exact = myCards.Length == 2;
+        PreflopEquityText = "Équité préflop : calcul…";
+        try
+        {
+            var hero = exact
+                ? HandRange.FromCombos([new WeightedCombo(new Combo(myCards[0], myCards[1]), 1.0)])
+                : RangeParser.Parse(plan.HeroRangeText);
+            var villain = RangeParser.Parse(plan.VillainRangeText);
+            var eq = await Task.Run(() => EquityCalculator.Calculate([hero, villain], [], options: new EquityOptions
+            {
+                MonteCarloSamples = 150_000,
+                UseParallel = true
+            }));
+            if (request != _preflopEquityRequest) return;
+            string who = exact ? $"{myCards[0]} {myCards[1]}" : $"range {PreflopHeroPosition}";
+            PreflopEquityText = $"Équité préflop Hero ({who}) vs range {PreflopVillainPosition} : {PercentageFormatter.Format(eq.Players[0].Equity * 100.0)}";
+        }
+        catch (Exception ex) when (ex is RangeParseException or ArgumentException or InvalidOperationException)
+        {
+            if (request == _preflopEquityRequest) PreflopEquityText = "Équité préflop indisponible : " + ex.Message;
         }
     }
 
@@ -2569,6 +2727,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 var flopRetained = _isFlopFilterAppliedToTurn
                     ? (_streetSnapshots[0]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[0]!.InputRange)
                     : _streetSnapshots[0]!.InputRange;
+                flopRetained = ApplyVillainReaction(0, flopRetained, _streetSnapshots[0]!, board.Take(3).ToArray());
                 var turnInput = flopRetained.ApplyCardRemoval(board[3].Mask);
 
                 if (turnInput.IsEmpty)
@@ -2614,6 +2773,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 var turnRetained = _isTurnFilterAppliedToRiver
                     ? (_streetSnapshots[1]!.FilterResult?.RetainedUnionRange ?? _streetSnapshots[1]!.InputRange)
                     : _streetSnapshots[1]!.InputRange;
+                turnRetained = ApplyVillainReaction(1, turnRetained, _streetSnapshots[1]!, board.Take(4).ToArray());
                 var riverInput = turnRetained.ApplyCardRemoval(board[4].Mask);
 
                 if (riverInput.IsEmpty)
@@ -2714,6 +2874,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         var snap = _streetSnapshots[street];
         if (snap is null) return;
 
+        OnPropertyChanged(nameof(ReactionSummaryText));
         _filteredRange = snap.InputRange;
 
         if (IsTextureMode && ParseBoardSafe().Length < 3)
@@ -3313,6 +3474,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 RefreshCascadeAndActiveBetInput();
                 RecomputeEvSummaryFromCachedEquity();
+                RefreshReactionChain(1);
             }
         }
     }
@@ -3326,6 +3488,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 RefreshCascadeAndActiveBetInput();
                 RecomputeEvSummaryFromCachedEquity();
+                RefreshReactionChain(1);
             }
         }
     }
@@ -3339,6 +3502,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 RefreshCascadeAndActiveBetInput();
                 RecomputeEvSummaryFromCachedEquity();
+                RefreshReactionChain(1);
             }
         }
     }
@@ -3352,6 +3516,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 RefreshCascadeAndActiveBetInput();
                 RecomputeEvSummaryFromCachedEquity();
+                RefreshReactionChain(1);
             }
         }
     }
@@ -3365,6 +3530,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             {
                 RefreshCascadeAndActiveBetInput();
                 RecomputeEvSummaryFromCachedEquity();
+                RefreshReactionChain(2);
             }
         }
     }
@@ -3842,6 +4008,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             : HeroPositionMode.FirstToAct;
         if (_heroPositionMode == next) return;
         _heroPositionMode = next;
+        RefreshReactionChain(1);
         OnPropertyChanged(nameof(IsHeroFirstToAct));
         OnPropertyChanged(nameof(IsAfterVillain));
         OnPropertyChanged(nameof(EvHeroLeftMetricTitle));
@@ -3901,7 +4068,9 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             string.Equals(p.Name, preset, StringComparison.OrdinalIgnoreCase));
         if (profile is null) return;
 
+        bool profileChanged = !string.Equals(_activeVillainReadPreset, profile.Id, StringComparison.OrdinalIgnoreCase);
         _activeVillainReadPreset = profile.Id;
+        if (profileChanged) RefreshReactionChain(1);
         foreach (var chip in AvailableVillainProfiles)
         {
             chip.IsActive = string.Equals(chip.Id, profile.Id, StringComparison.OrdinalIgnoreCase);

@@ -84,3 +84,51 @@ public class FiltersAndTrainingTests
         Assert.Contains(titles, t => t.Contains("Short stack"));
     }
 }
+
+public class PreflopAndReactionChainTests
+{
+    [Fact]
+    public void PreflopPlan_BtnOpenBbCall_PotStacksRangesAndPosition()
+    {
+        var lib = AutoRangeLibrary.CreateDefault();
+        var plan = PreflopSpotPlanner.Build(lib, GameFormat.CashGame, 100, "BTN", "BB", PreflopLine.OpenCall);
+
+        Assert.Equal(5.5, plan.PotBb, precision: 6);          // 2.5 + 2.5 + SB 0.5 dead
+        Assert.Equal(97.5, plan.HeroStackBb, precision: 6);
+        Assert.True(plan.HeroInPosition);
+        Assert.Equal(lib.ResolveRangeText(GameFormat.CashGame, 100, AutoPlayerRole.Opener, "BTN", "Open Raise Standard"), plan.HeroRangeText);
+        Assert.Equal(lib.ResolveRangeText(GameFormat.CashGame, 100, AutoPlayerRole.Defender, "BB", "Defend BB"), plan.VillainRangeText);
+    }
+
+    [Fact]
+    public void PreflopPlan_ThreeBetPot_OutOfPositionSizingAndDeadBlinds()
+    {
+        var plan = PreflopSpotPlanner.Build(AutoRangeLibrary.CreateDefault(), GameFormat.CashGame, 100, "CO", "SB", PreflopLine.ThreeBetCall);
+        Assert.Equal(2 * 10.0 + 1.0, plan.PotBb, precision: 6); // SB 3-bets 4x 2.5 = 10, CO calls, BB dead
+        Assert.Equal(90.0, plan.VillainStackBb, precision: 6);
+        Assert.True(plan.HeroInPosition);
+        Assert.Throws<ArgumentException>(() => PreflopSpotPlanner.Build(AutoRangeLibrary.CreateDefault(), GameFormat.CashGame, 100, "BB", "BB", PreflopLine.OpenCall));
+    }
+
+    [Fact]
+    public void ReactionChain_RemovesFoldersAndRaisers_KeepsCallers()
+    {
+        var board = Card.ParseCards("Qs 9h 4d");
+        var range = RangeParser.Parse("99, AQs, 72o");
+        var analysis = PostflopAnalyzer.Analyze(range, board);
+        var cats = analysis.MadeHands.Concat(analysis.Draws).ToList();
+        var input = range.ApplyCardRemoval(CardMask.FromCards(board));
+        var reg = AppSettingsService.CreateDefaultProfiles().First(p => p.Id == "Standard");
+
+        var r = VillainReactionFilter.Apply(input, cats, board, reg, betPctPot: 50.0);
+
+        Assert.Equal(r.InputWeight, r.FoldWeight + r.CallWeight + r.RaiseWeight, precision: 6);
+        Assert.Equal(r.CallWeight, r.ContinuingRange.TotalWeight, precision: 6);
+        Assert.Equal(0.0, r.ContinuingRange.GetWeight(Combo.Parse("7h2c")), precision: 6);  // trash folds to 50 % (threshold 20 %)
+        Assert.True(r.ContinuingRange.GetWeight(Combo.Parse("9c9d")) < 1.0);                // sets raise part of the time
+        Assert.True(r.ContinuingRange.GetWeight(Combo.Parse("AhQh")) > 0.0);                // top pair calls
+
+        var check = VillainReactionFilter.Apply(input, cats, board, reg, betPctPot: 0.0);
+        Assert.Equal(input.TotalWeight, check.ContinuingRange.TotalWeight, precision: 6);
+    }
+}

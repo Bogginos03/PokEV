@@ -1062,7 +1062,7 @@
       "role": "Opener",
       "position": "BTN",
       "action": "Open Raise Standard",
-      "range": "22\u002B, A2s\u002B, K5s\u002B, Q7s\u002B, J7s\u002B, T7s\u002B, 97s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A7o\u002B, A5o, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+      "range": "22\u002B, A2s\u002B, K2s\u002B, Q2s\u002B, J4s\u002B, T6s\u002B, 96s\u002B, 86s\u002B, 75s\u002B, 65s, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o, 50%:J3s, 50%:T5s, 50%:95s, 50%:85s, 50%:74s, 50%:64s, 50%:53s, 50%:K4o, 50%:Q6o, 50%:J7o, 50%:T7o, 50%:97o, 50%:87o, 50%:76o"
     },
     {
       "format": "CashGame",
@@ -1278,7 +1278,7 @@
       "role": "Defender",
       "position": "BB",
       "action": "Defend BB",
-      "range": "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s\u002B, T7s\u002B, 96s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 53s\u002B, A5o-AJo, K9o\u002B, Q9o\u002B, J9o\u002B, T9o"
+      "range": "22-TT, A2s\u002B, K2s\u002B, Q2s\u002B, J2s\u002B, T5s\u002B, 95s\u002B, 85s\u002B, 75s\u002B, 64s\u002B, 54s, A2o\u002B, K5o\u002B, Q7o\u002B, J8o\u002B, T8o\u002B, 98o, 50%:T4s, 50%:84s, 50%:74s, 50%:63s, 50%:53s, 50%:43s, 50%:K4o, 50%:Q6o, 50%:J7o, 50%:T7o, 50%:97o, 50%:87o"
     },
     {
       "format": "Mtt",

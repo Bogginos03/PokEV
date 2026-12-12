@@ -17,7 +17,8 @@ public sealed record ColorFilterDefinition(
     bool IsReversed,
     double WeightPercent = 100.0,
     bool IsEnabled = true,
-    int PriorityOrder = int.MaxValue)
+    int PriorityOrder = int.MaxValue,
+    IReadOnlyDictionary<string, double>? CategoryWeightPercents = null)
 {
     public bool HasSelections =>
         IsEnabled &&
@@ -102,6 +103,7 @@ public static class StreetFilterEvaluator
         }
 
         var perFilterMatched = new HashSet<short>[filters.Count];
+        var perFilterCategoryFactor = new Dictionary<short, double>?[filters.Count];
         for (int i = 0; i < filters.Count; i++)
         {
             var f = filters[i];
@@ -132,6 +134,25 @@ public static class StreetFilterEvaluator
             }
 
             perFilterMatched[i] = matched;
+
+            // Per-category frequency (set from an isolated category): a combo takes the highest weight among its selected categories.
+            if (f.CategoryWeightPercents is { Count: > 0 } cw && !f.IsReversed)
+            {
+                var factors = new Dictionary<short, double>();
+                foreach (var id in matched)
+                {
+                    double best = -1.0;
+                    foreach (var key in f.SelectedCategoryKeys)
+                    {
+                        if (categoryCombos.TryGetValue(key, out var set) && set.Contains(id))
+                        {
+                            best = Math.Max(best, cw.TryGetValue(key, out var w) ? Math.Clamp(w / 100.0, 0.0, 1.0) : 1.0);
+                        }
+                    }
+                    if (best >= 0.0 && best < 1.0) factors[id] = best;
+                }
+                perFilterCategoryFactor[i] = factors;
+            }
         }
 
         // Order filters by user selection priority (earlier claimed filters keep strict priority over newer ones)
@@ -169,6 +190,7 @@ public static class StreetFilterEvaluator
                 if (!perFilterMatched[fIdx].Contains(id)) continue;
 
                 double filterFactor = Math.Clamp(f.WeightPercent / 100.0, 0.0, 1.0);
+                if (perFilterCategoryFactor[fIdx]?.TryGetValue(id, out var catFactor) == true) filterFactor *= catFactor;
                 double taken = remainingW * filterFactor;
                 if (taken <= 1e-9) continue;
 

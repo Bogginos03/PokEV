@@ -66,8 +66,13 @@ public sealed record AppUserSettings(
     bool ShowEqrFeature = false,
     List<VillainProfilePreset>? VillainProfiles = null,
     string? ThemeId = null,
-    Dictionary<string, string>? Shortcuts = null)
+    Dictionary<string, string>? Shortcuts = null,
+    bool HideEquityBelowMatrix = false,
+    double MatrixCellSizePercent = 0.0)
 {
+    /// <summary>0 = default matrix height, 100 = square cells (height = width). Scales hand-type rows and pie chart alike.</summary>
+    public double MatrixCellSizeFraction => Math.Clamp(MatrixCellSizePercent, 0.0, 100.0) / 100.0;
+
     public IReadOnlyList<VillainProfilePreset> GetEffectiveProfiles() =>
         AppSettingsService.NormalizeProfiles(VillainProfiles);
 }

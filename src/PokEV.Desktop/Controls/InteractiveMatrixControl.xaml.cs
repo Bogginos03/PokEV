@@ -22,9 +22,34 @@ public partial class InteractiveMatrixControl : UserControl
     private Window? _hostWindow;
     private HwndSource? _hwndSource;
 
+    public static readonly DependencyProperty ShowQuickAddProperty = DependencyProperty.Register(
+        nameof(ShowQuickAdd), typeof(bool), typeof(InteractiveMatrixControl),
+        new PropertyMetadata(true, (d, e) => ((InteractiveMatrixControl)d).QuickAddPanel.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed));
+
+    /// <summary>0 = default height, 1 = square cells. Bound to the "MatrixCellSquareness" resource (Paramètres › Éditeur de matrice).</summary>
+    public static readonly DependencyProperty SquarenessProperty = DependencyProperty.Register(
+        nameof(Squareness), typeof(double), typeof(InteractiveMatrixControl),
+        new PropertyMetadata(0.0, (d, _) => ((InteractiveMatrixControl)d).UpdateCellHeight()));
+
+    private double _baseMatrixMinHeight;
+
     public InteractiveMatrixControl()
     {
         InitializeComponent();
+        _baseMatrixMinHeight = MatrixGrid.MinHeight;
+        SetResourceReference(SquarenessProperty, "MatrixCellSquareness");
+        MatrixGrid.SizeChanged += (_, e) => { if (e.WidthChanged) UpdateCellHeight(); };
+    }
+
+    public bool ShowQuickAdd { get => (bool)GetValue(ShowQuickAddProperty); set => SetValue(ShowQuickAddProperty, value); }
+    public double Squareness { get => (double)GetValue(SquarenessProperty); set => SetValue(SquarenessProperty, value); }
+
+    private void UpdateCellHeight()
+    {
+        double width = MatrixGrid.ActualWidth;
+        double t = Math.Clamp(Squareness, 0.0, 1.0);
+        // 13 rows x 13 columns: height = width makes every cell square.
+        MatrixGrid.MinHeight = width <= 0 || t <= 0 ? _baseMatrixMinHeight : Math.Max(_baseMatrixMinHeight, _baseMatrixMinHeight + (width - _baseMatrixMinHeight) * t);
     }
 
     private InteractiveMatrixViewModel? ViewModel => DataContext as InteractiveMatrixViewModel;

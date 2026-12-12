@@ -316,7 +316,7 @@ public sealed class AutoRangeLibrary
             "UTG" => "66+, ATs+, KJs+, QJs, JTs, AJo+, KQo, 50%:55, 50%:T9s",
             "HJ" => "55+, A9s+, A5s, KTs+, QTs+, J9s+, T9s, 98s, ATo+, KJo+, QJo",
             "CO" => "44+, A2s+, K9s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, 65s, A9o+, KTo+, QTo+, JTo",
-            "BTN" => "22+, A2s+, K5s+, Q7s+, J7s+, T7s+, 97s+, 86s+, 75s+, 65s, 54s, A7o+, A5o, K9o+, Q9o+, J9o+, T9o",
+            "BTN" => PresetRanges.BtnOpenGto,
             "SB" => "22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, 54s, A8o+, KTo+, QTo+, JTo",
             _ => "66+, ATs+, KJs+, AJo+"
         };
@@ -370,7 +370,7 @@ public sealed class AutoRangeLibrary
 
             return stack <= 25
                 ? "22-99, A2s-ATs, K5s-KQs, Q7s-QJs, J8s+, T8s+, 97s+, 86s+, 75s+, 65s, 54s, A7o-AJo, K9o+, QTo+, JTo"
-                : "22-99, A2s-AJs, K4s-KQs, Q6s-QJs, J7s+, T7s+, 96s+, 85s+, 75s+, 64s+, 53s+, A5o-AJo, K9o+, Q9o+, J9o+, T9o";
+                : PresetRanges.BbDefendVsBtnGto;
         }
 
         // Call Open

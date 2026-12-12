@@ -462,6 +462,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         public HashSet<string> SelectedCategories { get; } = new(StringComparer.Ordinal);
         public HashSet<short> ManualIncluded { get; } = [];
         public HashSet<short> ManualExcluded { get; } = [];
+        public Dictionary<string, double> CategoryWeights { get; } = new(StringComparer.Ordinal);
         public bool IsReversed { get; set; }
         public bool IsEnabled { get; set; } = true;
         public double WeightPercent { get; set; } = 100.0;
@@ -474,6 +475,7 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
             SelectedCategories.Clear();
             ManualIncluded.Clear();
             ManualExcluded.Clear();
+            CategoryWeights.Clear();
             IsReversed = false;
             IsEnabled = true;
             WeightPercent = 100.0;
@@ -1129,6 +1131,35 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
     }
 
     public bool IsRangeDnaHidden => !IsRangeDnaVisible;
+
+    /// <summary>Frequency editor for the right-click isolated category, shown while a filter is being edited.</summary>
+    public bool ShowIsolatedCategoryWeight => IsCategoryIsolated && HasActiveColorFilter;
+
+    public string IsolatedCategoryWeightText
+    {
+        get
+        {
+            if (!ShowIsolatedCategoryWeight) return "100";
+            var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+            return (slot.CategoryWeights.TryGetValue(_isolatedCategoryKey!, out var w) ? w : 100.0).ToString("0.#", CultureInfo.InvariantCulture);
+        }
+        set
+        {
+            if (!ShowIsolatedCategoryWeight ||
+                !double.TryParse((value ?? string.Empty).Replace(',', '.').Trim().TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var w))
+            {
+                return;
+            }
+
+            var slot = _streetFilters[SelectedFilterStreet][ActiveFilterIndex];
+            string key = _isolatedCategoryKey!;
+            w = Math.Clamp(w, 0.0, 100.0);
+            if (w >= 100.0) slot.CategoryWeights.Remove(key); else slot.CategoryWeights[key] = w;
+            slot.SelectedCategories.Add(key); // editing the frequency puts the isolated hand type into the filter
+            ReevaluateFromStreet(SelectedFilterStreet);
+            OnPropertyChanged();
+        }
+    }
     public bool IsCategoryIsolated => !string.IsNullOrEmpty(_isolatedCategoryKey);
     public string IsolatedCategoryLabel
     {
@@ -1164,6 +1195,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 OnPropertyChanged(nameof(HasActiveColorFilter));
                 OnPropertyChanged(nameof(ActiveColorFilter));
                 OnPropertyChanged(nameof(IsActiveFilterReversed));
+                OnPropertyChanged(nameof(ShowIsolatedCategoryWeight));
+                OnPropertyChanged(nameof(IsolatedCategoryWeightText));
             }
         }
     }
@@ -1359,6 +1392,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
         foreach (var d in Draws) d.IsIsolated = string.Equals(d.Key, _isolatedCategoryKey, StringComparison.Ordinal);
         OnPropertyChanged(nameof(IsCategoryIsolated));
         OnPropertyChanged(nameof(IsolatedCategoryLabel));
+        OnPropertyChanged(nameof(ShowIsolatedCategoryWeight));
+        OnPropertyChanged(nameof(IsolatedCategoryWeightText));
     }
 
     public void BeginCategoryDrag(PostflopCategoryViewModel item)
@@ -2638,7 +2673,8 @@ public sealed class PostflopAnalyzerViewModel : ObservableObject
                 mem.IsReversed,
                 mem.WeightPercent,
                 mem.IsEnabled,
-                mem.PriorityOrder);
+                mem.PriorityOrder,
+                mem.CategoryWeights);
         }
 
         var allCats = snap.MadeHands.Concat(snap.Draws).ToList();

@@ -138,6 +138,8 @@ public partial class SettingsWindow : Window
         ResultSettings = current;
         OpenRangeDnaCheck.IsChecked = current.OpenRangeDnaByDefault;
         ShowEqrFeatureCheck.IsChecked = current.ShowEqrFeature;
+        HideEquityBelowMatrixCheck.IsChecked = current.HideEquityBelowMatrix;
+        MatrixCellSizeSlider.Value = Math.Clamp(current.MatrixCellSizePercent, 0.0, 100.0);
 
         ProfilesListControl.ItemsSource = _profileRows;
         LoadProfileRows(current.GetEffectiveProfiles());
@@ -304,6 +306,8 @@ public partial class SettingsWindow : Window
         {
             OpenRangeDnaByDefault = OpenRangeDnaCheck.IsChecked == true,
             ShowEqrFeature = ShowEqrFeatureCheck.IsChecked == true,
+            HideEquityBelowMatrix = HideEquityBelowMatrixCheck.IsChecked == true,
+            MatrixCellSizePercent = MatrixCellSizeSlider.Value,
             VillainProfiles = CollectProfiles()
         };
         DialogResult = true;

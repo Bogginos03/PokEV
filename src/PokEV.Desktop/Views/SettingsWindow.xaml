@@ -65,6 +65,29 @@
                     </Border>
                 </Grid>
 
+                <!-- Éditeur de matrice -->
+                <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Border Width="8" Height="16" CornerRadius="3" Background="#0891B2" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Éditeur de matrice" FontSize="13.5" FontWeight="Bold" Foreground="#155E75" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <CheckBox x:Name="HideEquityBelowMatrixCheck" Cursor="Hand" Margin="0,2,0,10">
+                            <StackPanel Margin="4,0,0,0">
+                                <TextBlock Text="Masquer la zone sous les matrices dans Equit-E" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="Cache l'ajout rapide et la range texte à copier pour ne garder que les matrices" FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </CheckBox>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="Taille des cellules" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=MatrixCellSizeSlider, StringFormat={}{0:0} %}" FontSize="12" FontFamily="Consolas" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+                            <Slider x:Name="MatrixCellSizeSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="25" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="0 % = taille d'origine · 100 % = cellules carrées (longueur = largeur). Les lignes de types de mains et le camembert de Flop-E s'épaississent dans la même proportion."
+                                   FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Thème + Raccourcis clavier -->
                 <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
                     <StackPanel>

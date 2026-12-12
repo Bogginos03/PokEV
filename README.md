@@ -6,10 +6,10 @@ Logiciel de poker (Texas Hold'em) qui calcule ton équité face à des mains et/
 
 - **Equit-E** : équité main/range contre une ou plusieurs ranges adverses (multiway).
 - **Flop-E** : analyse de la façon dont une range touche un flop (combos, filtres, textures).
-- **Training** : entraînement.
+- **Training** : quiz d'équité (main exacte ou range vs range, préflop et flop) sur des spots GTO de référence (open BTN, défense BB, 3-bets…) et short stack 10-25bb ; curseur au pas de 0,2 %.
 - **Calculateur EV / cotes** : EV du bet décomposée (fold equity, value, value cut, déni d'équité) et comparateur de sizings.
 - **Hotness** (Flop-E, touche H) : comment la range Vilain restante touche le board, par catégorie, avec heatmap 13×13.
-- **Paramètres** : 4 thèmes (Classique clair/sombre, Futuriste, Rétro), raccourcis clavier modifiables, profils Vilain (Reg, Tight, Calling station, Aggro ; voir `docs/profils-vilain.md`).
+- **Paramètres** : 4 thèmes (Classique clair/sombre, Futuriste, Rétro), raccourcis clavier modifiables, profils Vilain (Reg, Tight, Calling station, Aggro ; voir `docs/profils-vilain.md`) ; éditeur de matrice (masquer la zone sous les matrices d'Equit-E, taille des cellules jusqu'aux cellules carrées).
 
 ## Structure
 

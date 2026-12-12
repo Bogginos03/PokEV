@@ -642,10 +642,22 @@
                                                        HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                        Visibility="{Binding Postflop.CanFilterCategories, Converter={StaticResource BoolToVis}}" />
                                         </Grid>
+                                        <!-- Frequency of the right-click isolated hand type inside the filter being edited -->
+                                        <Border Background="#FDF4FF" BorderBrush="#F0ABFC" BorderThickness="1" CornerRadius="5" Padding="7,3" Margin="0,0,0,5"
+                                                Visibility="{Binding Postflop.ShowIsolatedCategoryWeight, Converter={StaticResource BoolToVis}}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="%" FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                                <TextBox DockPanel.Dock="Right" Text="{Binding Postflop.IsolatedCategoryWeightText, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+                                                         Width="38" Padding="2,0.5" FontSize="10.5" FontFamily="Consolas" TextAlignment="Right"
+                                                         ToolTip="Fréquence de ce type de main dans le filtre actif (0-100 %)" />
+                                                <TextBlock Text="{Binding Postflop.IsolatedCategoryLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="#86198F"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
                                         <ItemsControl x:Name="MadeHandsItemsControl" ItemsSource="{Binding Postflop.MadeHands}" Background="Transparent">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border CornerRadius="5" Margin="0,0,0,2.5" ClipToBounds="True"
+                                                    <Border CornerRadius="5" Margin="0,0,0,2.5" ClipToBounds="True" MinHeight="{DynamicResource CategoryRowMinHeight}"
                                                             ToolTip="{Binding Tooltip}"
                                                             MouseLeftButtonDown="PostflopCategory_MouseLeftButtonDown"
                                                             MouseRightButtonDown="PostflopCategory_MouseRightButtonDown"
@@ -738,7 +750,7 @@
                                         <ItemsControl x:Name="DrawsItemsControl" ItemsSource="{Binding Postflop.Draws}" Background="Transparent">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border CornerRadius="5" Margin="0,0,0,2.5" ClipToBounds="True"
+                                                    <Border CornerRadius="5" Margin="0,0,0,2.5" ClipToBounds="True" MinHeight="{DynamicResource CategoryRowMinHeight}"
                                                             ToolTip="{Binding Tooltip}"
                                                             MouseLeftButtonDown="PostflopCategory_MouseLeftButtonDown"
                                                             MouseRightButtonDown="PostflopCategory_MouseRightButtonDown"
@@ -1167,8 +1179,8 @@
 
                                     <controls:FilterPieChart x:Name="FlopPieChart"
                                                              Slices="{Binding Postflop.PieSlices}"
-                                                             Width="300"
-                                                             Height="300"
+                                                             Width="{DynamicResource PieChartSize}"
+                                                             Height="{DynamicResource PieChartSize}"
                                                              HorizontalAlignment="Center"
                                                              Visibility="{Binding Postflop.IsPieChartVisible, Converter={StaticResource BoolToVis}}" />
 
@@ -2254,10 +2266,11 @@
                                         </StackPanel>
 
                                         <!-- Row 4: Merged 13x13 Interactive Matrix -->
-                                        <controls:InteractiveMatrixControl Grid.Row="4" DataContext="{Binding Matrix}" MinHeight="585" />
+                                        <controls:InteractiveMatrixControl Grid.Row="4" DataContext="{Binding Matrix}" MinHeight="585"
+                                                                           ShowQuickAdd="{DynamicResource EquityQuickAddVisible}" />
 
-                                        <!-- Row 5: Range Text Box + Copy Button BELOW Matrix -->
-                                        <Grid Grid.Row="5" Margin="0,8,0,0">
+                                        <!-- Row 5: Range Text Box + Copy Button BELOW Matrix (hidden from Paramètres › Éditeur de matrice) -->
+                                        <Grid Grid.Row="5" Margin="0,8,0,0" Visibility="{DynamicResource EquityBelowMatrixVisibility}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="5" />
@@ -2558,7 +2571,7 @@
 
                                         <Slider Minimum="0"
                                                 Maximum="100"
-                                                TickFrequency="0.5"
+                                                TickFrequency="0.2" SmallChange="0.2" LargeChange="1"
                                                 IsSnapToTickEnabled="True"
                                                 Value="{Binding Training.EstimatedPercent, Mode=TwoWay}"
                                                 IsEnabled="{Binding Training.CanSubmitAnswer}"

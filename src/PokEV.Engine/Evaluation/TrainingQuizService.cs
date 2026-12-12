@@ -60,7 +60,17 @@ public sealed class TrainingQuizService
         AutoPlayerRole VillainRole,
         string VillainAction,
         string VillainRangeTitle,
-        string SpotTitle);
+        string SpotTitle,
+        string? HeroRangeText = null,
+        string? VillainRangeText = null);
+
+    /// <summary>Spot built from two <see cref="PresetRanges"/> GTO / short-stack references instead of the auto-range library.</summary>
+    private static MatchupSpotTemplate Gto(GameFormat format, int stackBb, string formatLabel, string heroPos, string heroPresetId, string villainPos, string villainPresetId, string title)
+    {
+        var hero = PresetRanges.Get(heroPresetId);
+        var villain = PresetRanges.Get(villainPresetId);
+        return new(format, stackBb, formatLabel, heroPos, AutoPlayerRole.Opener, string.Empty, hero.Name, villainPos, AutoPlayerRole.Defender, string.Empty, villain.Name, title, hero.RangeText, villain.RangeText);
+    }
 
     private sealed record HitRateProfileTemplate(
         GameFormat Format,
@@ -81,7 +91,24 @@ public sealed class TrainingQuizService
         new(GameFormat.CashGame, 100, "Cash Game 100bb", "UTG", AutoPlayerRole.Opener, "Open Raise Standard", "Open Raise Standard · UTG", "BTN", AutoPlayerRole.Defender, "Call Open", "Call Open · BTN", "UTG vs BTN · Pot relancé"),
         new(GameFormat.Mtt, 50, "MTT 50bb", "BTN", AutoPlayerRole.Opener, "Open Raise Standard", "Open Raise Standard · BTN", "BB", AutoPlayerRole.Defender, "Defend BB", "Défense BB · BB", "MTT 50bb · BTN vs BB"),
         new(GameFormat.Mtt, 25, "MTT 25bb", "CO", AutoPlayerRole.Opener, "Open Raise Standard", "Open Raise Standard · CO", "BB", AutoPlayerRole.Defender, "Defend BB", "Défense BB · BB", "MTT 25bb · CO vs BB"),
-        new(GameFormat.Expresso, 25, "Expresso 25bb", "BTN", AutoPlayerRole.Opener, "Open Raise Standard", "Open Raise Standard · BTN", "BB", AutoPlayerRole.Defender, "Defend BB", "Défense BB · BB", "Expresso 25bb · BTN vs BB")
+        new(GameFormat.Expresso, 25, "Expresso 25bb", "BTN", AutoPlayerRole.Opener, "Open Raise Standard", "Open Raise Standard · BTN", "BB", AutoPlayerRole.Defender, "Defend BB", "Défense BB · BB", "Expresso 25bb · BTN vs BB"),
+
+        // GTO references (PresetRanges): both sides of each spot, so Hero is sometimes the caller.
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "BTN", "rfi-btn", "BB", "bb-call-btn", "GTO · Open BTN vs Défense BB"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "BB", "bb-call-btn", "BTN", "rfi-btn", "GTO · Défense BB vs Open BTN"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "CO", "rfi-co", "BB", "bb-call-co", "GTO · Open CO vs Défense BB"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "CO", "rfi-co", "BTN", "btn-3bet-vs-co", "GTO · Open CO face au 3-bet BTN"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "BTN", "rfi-btn", "SB", "sb-3bet-vs-btn", "GTO · Open BTN face au 3-bet SB"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "BTN", "rfi-btn", "BB", "bb-3bet-vs-btn", "GTO · Open BTN face au 3-bet BB"),
+        Gto(GameFormat.CashGame, 100, "GTO 100bb", "SB", "rfi-sb", "BB", "bb-call-sb", "GTO · Blind war SB vs BB"),
+
+        // Short stack (15-25bb effective and 10bb push/fold)
+        Gto(GameFormat.Mtt, 15, "Short stack 15bb", "BTN", "btn-shove-15bb", "BB", "bb-call-btn-shove-15bb", "15bb · Shove BTN vs Call BB"),
+        Gto(GameFormat.Mtt, 15, "Short stack 15bb", "BB", "bb-call-btn-shove-15bb", "BTN", "btn-shove-15bb", "15bb · Call BB face au shove BTN"),
+        Gto(GameFormat.Mtt, 10, "Short stack 10bb", "SB", "sb-shove-10bb", "BB", "bb-call-sb-shove-10bb", "10bb · Shove SB vs Call BB"),
+        Gto(GameFormat.Mtt, 10, "Short stack 10bb", "BB", "bb-call-sb-shove-10bb", "SB", "sb-shove-10bb", "10bb · Call BB face au shove SB"),
+        Gto(GameFormat.Mtt, 20, "Short stack 20bb", "CO", "co-open-20bb", "BB", "bb-3bet-shove-vs-co-20bb", "20bb · Open CO face au 3-bet shove BB"),
+        Gto(GameFormat.Mtt, 25, "Short stack 25bb", "BTN", "btn-open-25bb", "BB", "bb-call-btn-25bb", "25bb · Open BTN vs Défense BB")
     ];
 
     private static readonly HitRateProfileTemplate[] Mode2Profiles =
@@ -140,8 +167,8 @@ public sealed class TrainingQuizService
     private TrainingQuestion GenerateEquityQuestion(EquityQuestionScope scope, int questionIndex)
     {
         var spot = Mode1Spots[_rng.Next(Mode1Spots.Length)];
-        string heroRangeText = _library.ResolveRangeText(spot.Format, spot.StackBb, spot.HeroRole, spot.HeroPos, spot.HeroAction);
-        string villainRangeText = _library.ResolveRangeText(spot.Format, spot.StackBb, spot.VillainRole, spot.VillainPos, spot.VillainAction);
+        string heroRangeText = spot.HeroRangeText ?? _library.ResolveRangeText(spot.Format, spot.StackBb, spot.HeroRole, spot.HeroPos, spot.HeroAction);
+        string villainRangeText = spot.VillainRangeText ?? _library.ResolveRangeText(spot.Format, spot.StackBb, spot.VillainRole, spot.VillainPos, spot.VillainAction);
 
         var heroRange = RangeParser.Parse(heroRangeText);
         var villainRange = RangeParser.Parse(villainRangeText);
@@ -153,8 +180,8 @@ public sealed class TrainingQuizService
             _ => (questionIndex % 2) == 1
         };
 
-        // ~75% Hero holds an exact hand from Hero's position range, ~25% Range vs Range equity
-        bool useExactHeroHand = _rng.NextDouble() < 0.75;
+        // ~65% Hero holds an exact hand from Hero's range (main exacte vs range), ~35% Range vs Range equity
+        bool useExactHeroHand = _rng.NextDouble() < 0.65;
 
         Card[] chosenBoard = [];
         Combo? chosenHero = null;

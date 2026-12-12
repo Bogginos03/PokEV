@@ -42,14 +42,15 @@ public static class HandStrengthClassifier
             _ => 20.0                                 // Trash folds even to small ~20-25% pot bets
         };
 
+    // Aggregate keys ("two_pair_plus", "river_trips_plus"...) come from the preflop/river stats lists.
     public static HandStrengthBucket ClassifyCategoryKey(string categoryKey) =>
-        categoryKey switch
+        (categoryKey.StartsWith("river_", StringComparison.Ordinal) ? categoryKey[6..] : categoryKey) switch
         {
-            "straight_flush" or "quads" or "full_house" or "flush" or "straight" => HandStrengthBucket.Nuts,
-            "set" or "trips" or "two_pair" => HandStrengthBucket.StrongHand,
-            "overpair" or "top_pair" or "mid_pair" => HandStrengthBucket.MediumHand,
+            "straight_flush" or "quads" or "quads_plus" or "full_house" or "full_plus" or "flush" or "straight" => HandStrengthBucket.Nuts,
+            "set" or "trips" or "trips_plus" or "two_pair" or "two_pair_plus" => HandStrengthBucket.StrongHand,
+            "overpair" or "top_pair" or "mid_pair" or "top_pair_plus" or "one_pair_plus" or "any_pair" => HandStrengthBucket.MediumHand,
             "underpair" => HandStrengthBucket.BluffCatchSdv,
-            "flush_draw" or "oesd" or "gutshot" or "combo_draw" => HandStrengthBucket.Draw,
+            "flush_draw" or "oesd" or "gutshot" or "combo_draw" or "straight_draw" => HandStrengthBucket.Draw,
             _ => HandStrengthBucket.Trash
         };
 
@@ -150,7 +151,10 @@ public static class HandStrengthClassifier
         IReadOnlySet<string>? selectedCategoryKeys = null,
         IReadOnlyList<Card>? board = null)
     {
-        if (!assignedRange.IsEmpty)
+        // Aggregate keys (e.g. river "Double Paire+") are not flop categories: classifying their combos by
+        // current flop strength would label future two-pair+ hands as Trash, so name them by key instead.
+        bool usesAggregateKeys = selectedCategoryKeys?.Any(k => !allCategories.Any(c => c.Key == k)) == true;
+        if (!assignedRange.IsEmpty && !usesAggregateKeys)
         {
             var bucketMap = BuildComboBucketMap(assignedRange, allCategories, board);
             Span<double> weights = stackalloc double[6];

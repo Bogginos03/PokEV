@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,6 +28,7 @@ public static class ThemeApplier
     private static readonly ConditionalWeakTable<Border, RadiusOrigin> RadiusOrigins = new();
     private static readonly ConditionalWeakTable<Window, FontOrigin> FontOrigins = new();
     private static readonly Dictionary<(Color, ColorRole, Color?), SolidColorBrush> Cache = [];
+    private static readonly ConditionalWeakTable<FrameworkElement, object> Hooked = new();
 
     private static ThemeDefinition _theme = ThemeCatalog.Get(ThemeCatalog.DefaultThemeId);
     private static DispatcherTimer? _timer;
@@ -72,6 +74,8 @@ public static class ThemeApplier
             ThemeWindow(window);
         }
 
+        if (!IsIdentity && node is FrameworkElement fe) Hook(fe);
+
         switch (node)
         {
             case Control c:
@@ -108,6 +112,64 @@ public static class ThemeApplier
         {
             Walk(child, background);
         }
+    }
+
+    /// <summary>
+    /// Re-themes a brush the moment a binding or style trigger replaces it, so the raw light-design color
+    /// (often a grey) never reaches the screen between two sweeps.
+    /// </summary>
+    private static void Hook(FrameworkElement e)
+    {
+        if (Hooked.TryGetValue(e, out _)) return;
+        (DependencyProperty Prop, ColorRole Role)[] props = e switch
+        {
+            Control => [(Control.BackgroundProperty, ColorRole.Background), (Control.BorderBrushProperty, ColorRole.Border), (Control.ForegroundProperty, ColorRole.Foreground)],
+            Border => [(Border.BackgroundProperty, ColorRole.Background), (Border.BorderBrushProperty, ColorRole.Border)],
+            Panel => [(Panel.BackgroundProperty, ColorRole.Background)],
+            TextBlock => [(TextBlock.BackgroundProperty, ColorRole.Background), (TextBlock.ForegroundProperty, ColorRole.Foreground)],
+            Shape => [(Shape.FillProperty, ColorRole.Background), (Shape.StrokeProperty, ColorRole.Border)],
+            _ => []
+        };
+        if (props.Length == 0) return;
+
+        Hooked.Add(e, e);
+        var subscriptions = new List<(DependencyPropertyDescriptor, EventHandler)>(props.Length);
+        foreach (var (prop, role) in props)
+        {
+            var dpd = DependencyPropertyDescriptor.FromProperty(prop, e.GetType());
+            if (dpd is null) continue;
+            EventHandler handler = (_, _) => Remap(e, prop, role, role == ColorRole.Foreground ? BackgroundBehind(e) : null);
+            dpd.AddValueChanged(e, handler);
+            subscriptions.Add((dpd, handler));
+        }
+
+        // AddValueChanged holds the element strongly: release it when it leaves the tree (Loaded walks re-hook it).
+        RoutedEventHandler? unloaded = null;
+        unloaded = (_, _) =>
+        {
+            foreach (var (dpd, handler) in subscriptions) dpd.RemoveValueChanged(e, handler);
+            e.Unloaded -= unloaded;
+            Hooked.Remove(e);
+        };
+        e.Unloaded += unloaded;
+    }
+
+    private static Color? BackgroundBehind(DependencyObject? node)
+    {
+        for (; node is not null; node = node is Visual ? VisualTreeHelper.GetParent(node) : null)
+        {
+            var brush = node switch
+            {
+                Control c => c.Background,
+                Border b => b.Background,
+                Panel p => p.Background,
+                TextBlock t => t.Background,
+                _ => null
+            };
+            if (brush is SolidColorBrush { Color.A: 255 } s) return s.Color;
+        }
+
+        return null;
     }
 
     /// <summary>Re-themes one brush property; returns the resulting opaque color (for children's contrast), if any.</summary>

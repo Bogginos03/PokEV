@@ -663,6 +663,15 @@ public partial class MainWindow : Window
     {
         _shortcuts = ShortcutMap.Resolve(settings.Shortcuts);
         ThemeApplier.Apply(settings.ThemeId);
+
+        // Matrix editor settings, read through DynamicResource by the matrices, hand-type rows and pie chart.
+        double t = settings.MatrixCellSizeFraction;
+        var res = Application.Current.Resources;
+        res["MatrixCellSquareness"] = t;
+        res["EquityQuickAddVisible"] = !settings.HideEquityBelowMatrix;
+        res["EquityBelowMatrixVisibility"] = settings.HideEquityBelowMatrix ? Visibility.Collapsed : Visibility.Visible;
+        res["CategoryRowMinHeight"] = 24.0 + 14.0 * t;
+        res["PieChartSize"] = 300.0 + 100.0 * t;
     }
 
     private void OpenHotness_Click(object sender, RoutedEventArgs e) => OpenHotness();
